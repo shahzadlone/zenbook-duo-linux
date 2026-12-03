@@ -1,5 +1,5 @@
 {
-  "updated_date": "2026-11-22",
+  "updated_date": "2026-12-03",
   "timezone": "America/Toronto",
   "machine_id": "ux8407aa-2026",
   "model": "ASUS Zenbook Duo UX8407AA",
@@ -8,8 +8,8 @@
   "desktop_version": null,
   "session_type": "wayland",
   "shell_observed": "fish",
-  "running_kernel": "7.3.3-1-cachyos",
-  "kernel_note": "System updated from 7.3.1 (log evidence date) to 7.3.3 by user between 2026-11-03 and 2026-11-20; running since boot 0 (2026-11-20 20:19 EST). No DMC freeze recurrence observed through 2026-11-22.",
+  "running_kernel": "7.3.6-3-cachyos",
+  "kernel_note": "System updated from 7.3.1 (log evidence date) to 7.3.3 by user between 2026-11-03 and 2026-11-20; running since boot 0 (2026-11-20 20:19 EST). No DMC freeze recurrence observed through 2026-11-22. Rebooted into 7.3.6-3-cachyos on 2026-12-03 06:56 (LTS 6.18.65-1, headers 7.3.6-3 installed).",
   "live_kernel": "7.1.6-1-cachyos",
   "bios_observed": {
     "version": "UX8407AA.305",
@@ -55,8 +55,8 @@
       "planned_handling": "Conditional graphics candidate"
     },
     "keyboard-hid-asus": {
-      "state": "not_applied",
-      "planned_handling": "Core input candidate"
+      "state": "proposed_script_ready",
+      "planned_handling": "DKMS zenbook-duo-hid-asus 1.6 (USB 0x1cd7 + BT 0x1cd8). Agent test build of src/7.3 against 7.3.6-3-cachyos headers with LLVM=1 succeeded 2026-12-03 (aliases and vermagic correct); build removed. Applied together with touchscreen-hid by the same script."
     },
     "power-dtt": {
       "state": "not_applied",
@@ -103,8 +103,8 @@
       "planned_handling": "Input candidate after baseline"
     },
     "touchscreen-hid": {
-      "state": "not_applied",
-      "planned_handling": "Core candidate after baseline"
+      "state": "proposed_script_ready",
+      "planned_handling": "Fix for DUO-010: blacklist raydium_i2c_ts so i2c_hid_acpi+hid-multitouch bind RAYD0001; udev LIBINPUT_CALIBRATION_MATRIX -1 0 1 0 -1 1. Apply with scripts/apply-ux8407aa-input-fixes.sh, reboot, verify with scripts/verify-ux8407aa-input-fixes.sh."
     },
     "wifi-powersave-ac": {
       "state": "not_applied",
@@ -141,7 +141,9 @@
   "keyboard_detach": {
     "state": "bluetooth_unpaired",
     "diagnosis": "2026-11-22: keyboard works docked via internal USB (usb 3-6, 0b05:1cd7); bluetoothctl devices empty (never paired); hci0 up, rfkill clear. Detached keyboard switches to Bluetooth and has no pairing. Upstream procedure: detach, enter pairing mode with the Bluetooth key (F11), bluetoothctl scan le / pair / trust, passkey typed on the keyboard; keyboard gets a new address each pairing-mode entry.",
-    "user_pairing_pending": true
+    "user_pairing_pending": true,
+    "user_report_2026_12_03": "still dead detached after reboot (expected: pairing not done yet)",
+    "fix": "scripts/pair-duo-keyboard.sh (after touch works, or with a USB input device available); keyboard-hid-asus adds backlight/Fn over both links"
   },
   "panel_orientation": {
     "state": "expected_hardware_geometry",
@@ -149,13 +151,15 @@
     "console_side_effect": "early boot splash/TTY text appears upside down on eDP-1 until userspace rotation applies; no kernel panel_orientation quirk for this model"
   },
   "raydium_touchscreen_crash": {
-    "state": "observed_unresolved",
+    "state": "root_cause_identified_fix_ready",
     "event": "2026-11-21 20:13:51 EST kernel 7.3.3-1-cachyos: Oops general protection fault / NULL deref in raydium_i2c_irq+0x138 [raydium_i2c_ts] on irq/108-RAYD000; IRQ thread died; irq 108 nobody cared; IRQ #108 disabled",
     "affected_device": "i2c-RAYD0001:00 touchscreen (input13, pci 00:19.0 designware.2); RAYD0002 touch/stylus is a separate device",
-    "user_report": "2026-11-22: user confirms touch does not work; consistent with disabled IRQ #108 since the crash",
+    "user_report": "2026-11-22: user confirms touch does not work; consistent with disabled IRQ #108 since the crash; 2026-12-03 after reboot: touch still not really working",
     "source_analysis": "2026-11-22: mainline raydium_i2c_ts.c has no NULL-deref fix and no recent functional commits; crash address ~0x10e implies NULL report base with report_size 0xfe. Likely device/firmware state glitch, single occurrence.",
-    "recovery": "reboot restores the IRQ (user deferring reboot while other agents run)",
-    "user_confirmation_of_dead_touch_pending": false
+    "recovery": "reboot only restores touch until the next crash; real fix is touchscreen-hid",
+    "user_confirmation_of_dead_touch_pending": false,
+    "recurrence": "2026-12-03 07:35:44 on 7.3.6-3-cachyos, ~39 min after boot: identical Oops raydium_i2c_irq+0x138, IRQ 108 disabled. Not a one-time glitch.",
+    "root_cause": "source-verified from upstream touchscreen-hid module: RAYD0001 is HID-over-I2C (_CID PNP0C50) but raydium_i2c_ts claims it by _HID and misparses reports (libinput also rejects it: min == max on ABS_X). Earlier 'single glitch' inference superseded."
   },
   "xe_plane_faults": {
     "state": "chronic_nonfatal_observed",

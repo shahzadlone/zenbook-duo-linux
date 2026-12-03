@@ -228,6 +228,7 @@ Start the agent **in the cloned repository** and give it the appropriate prompt.
 | [Troubleshooting](docs/open-issues.md) | Known issues, including [installer timeouts](docs/troubleshooting/installer-keyring-timeout.md) and [graphics freezes](docs/troubleshooting/graphics-freeze.md). |
 | [Evidence and logs](evidence/README.md) | Source material and [how to add diagnostic logs](logs/README.md). |
 | [Agent handoff](docs/handoff.md) | The current continuation point for the documented installation. |
+| [New UX8407AA quickstart](docs/new-system-quickstart.md) | Fix touch (raydium crash) and detached keyboard on a fresh install: apply, reboot, verify, pair. |
 | [Recording a trial](docs/workflow.md) | A repeatable workflow and [templates](templates/README.md) for preserving results. |
 
 ---

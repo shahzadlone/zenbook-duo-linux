@@ -43,6 +43,10 @@ Use the user's existing authorization. Windows/recovery erasure was explicitly a
 
 If a live user has not authorized risky hardware work, explain the concrete proposed change after preparing its reviewable plan. Routine read-only work, documentation and reversible fixes within the existing task do not need repeated permission questions.
 
+## New-system fast path
+
+For a UX8407AA with dead or crashing touch, or a keyboard that does not work detached, follow [docs/new-system-quickstart.md](docs/new-system-quickstart.md). Run the read-only verifier, have the user run the apply script, reboot, verify, then pair. The raydium Oops is a wrong-driver bug that recurs; do not treat it as a glitch. The agent normally has no sudo: package root steps as scripts the user runs, and have scripts write logs under `.local/` because the user may not be able to paste output into chat.
+
 ## Upstream implementation cautions
 
 - No Burakgon module was installed at the initial handoff. Do not run `sudo ./duo apply --recommended` as an automatic onboarding step.

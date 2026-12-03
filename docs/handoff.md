@@ -2,6 +2,12 @@
 
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
+## 2026-12-03 update: input fixes ready, user run pending
+
+- Rebooted into **7.3.6-3-cachyos** (LTS 6.18.65-1). The raydium Oops **recurred** 39 minutes after boot (07:35:44), so DUO-010 is the wrong driver (`raydium_i2c_ts` on the HID-over-I2C RAYD0001) and not a glitch. The detached keyboard is still unpaired (DUO-011).
+- Prepared, not yet applied: `bash scripts/apply-ux8407aa-input-fixes.sh` (`touchscreen-hid` + `keyboard-hid-asus` through the SRC-001-fixed `duo`, with a snapper snapshot first). Then reboot, run `bash scripts/verify-ux8407aa-input-fixes.sh`, then `bash scripts/pair-duo-keyboard.sh`. See the [trial](trials/2026-12-03-ux8407aa-input-fixes.md) and the reusable [new-system quickstart](new-system-quickstart.md).
+- Next agent: read the latest `.local/trials/*-input-fixes/` logs and the verifier output, then record the results.
+
 ## 2026-11-22 update: native agent session active
 
 - The repository is cloned on the target laptop (`/home/s/Desktop/2026ZenBookWork/zenbook-duo-linux`); identity verified: DMI `Zenbook Duo UX8407AA`, CachyOS, KDE, Wayland session, native Btrfs root.
