@@ -92,6 +92,10 @@ Once a saved bond is stable and automatic handoff is enabled, combine the remain
 
 When the planner returns `DONE`, consult the machine journal before asking for further tests. Skip already validated features; offer a short speaker sample, a consented microphone level check without saving audio, and an AC lid/resume test after the user saves work. For the battery lid test, first read AC online state and battery status: if already discharging, skip the unplug prompt. Match lid close/open with kernel suspend entry/exit and verify responsiveness after unlock. Record AC and battery cycles separately. A short wake test at unchanged battery percentage is not a drain measurement. For accessory checks, confirm a physical stylus or a headset of the intended type is available; an unoccupied analog jack should report unavailable. For USB-C audio, inspect `wpctl status` first and target the named USB sink and non-monitor source instead of waiting for an analog jack event. Test RGB/IR by streaming a few frames to `/dev/null` (not proof of face authentication). Ask before microphone playback and keep the sample in memory. For overnight drain, record unplugged BAT0 energy_now, energy_full and time before lid close and after wake; verify continuous suspend from the journal. Do not change drivers based on an unanswered question.
 
+### Optional: built-in microphone noise tuning
+
+For normal setup, a brief intelligible speech test is enough. If speech works, continue; background noise is not an installation failure. Only if the user wants better voice quality, offer a 48 kHz quiet-versus-speech comparison at their usual laptop distance. Confirm they spoke during the speech interval. Do not change gain or enable processing by default.
+
 ## Pitfalls for agents
 
 - Do not call the raydium Oops a one-time glitch because a reboot recovers touch. It came back within 39 minutes on 7.3.6.
