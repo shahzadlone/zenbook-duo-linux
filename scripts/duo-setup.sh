@@ -69,6 +69,28 @@ ask() { # ask "question" [y|n] -> 0 yes / 1 no
 		esac
 	done
 }
+# test_ask "question": a hands-on test. Answer in the terminal (y/n/s) or by clicking the
+# notification (no keyboard needed: the keyboard may be what is being tested). Time-
+# limited (TEST_TIMEOUT s): no answer counts as "not tested yet", never as a failure.
+# -> 0 yes, 1 no, 2 skipped/no answer
+TEST_TIMEOUT=${TEST_TIMEOUT:-180}
+test_ask() {
+	local q=$1 a="" f="$sdir/.answer" np t0=$SECONDS
+	rm -f "$f"
+	(bash "$here/duo-ask.sh" "$q" "$TEST_TIMEOUT" >"$f.tmp" 2>/dev/null; mv -f "$f.tmp" "$f") & np=$!
+	printf '  %s?%s %s %s(y/n, s = can\x27t test now; or click the notification)%s › ' "$C" "$N" "$q" "$D" "$N"
+	while ((SECONDS - t0 < TEST_TIMEOUT)); do
+		if [[ -s $f ]]; then a=$(<"$f"); echo "$a (clicked)"; break; fi
+		if read -r -t 1 a </dev/tty; then
+			a=${a,,}
+			case $a in y | yes | "") a=yes; break ;; n | no) a=no; break ;; s | skip) a=skip; break ;; *) a=""; printf '    y, n or s › ' ;; esac
+		fi
+	done
+	kill "$np" 2>/dev/null; pkill -f "duo-ask.sh $q" 2>/dev/null; rm -f "$f" "$f.tmp"
+	[[ -z $a || $a == timeout ]] && { a=skip; echo; note "No answer in $((TEST_TIMEOUT / 60)) min: counted as not tested yet."; }
+	logline "  ? $q -> $a"
+	case $a in yes) return 0 ;; no) return 1 ;; *) return 2 ;; esac
+}
 spin() { # spin "label" cmd...: run quietly (output to the log) with a spinner
 	local label=$1; shift
 	local frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0 t0=$SECONDS last rc w; w=$(($(cols) - 12 - ${#label}))
@@ -227,9 +249,12 @@ test_stage() {
 	rule "${title[$s]}"
 	note "${what[$s]}"
 	ok "Automatic checks passed"
+	local skipped=0 r
 	while IFS= read -r q; do
 		[[ -n $q ]] || continue
-		if ! ask "$q" y; then
+		test_ask "$q"; r=$?
+		((r == 2)) && { skipped=1; continue; }
+		if ((r == 1)); then
 			fail=1
 			local what_happened
 			printf '    %sWhat happened instead? (one line, Enter to skip)%s › ' "$D" "$N"
@@ -238,6 +263,10 @@ test_stage() {
 			put "report_$s" "${what_happened:-no details}"
 		fi
 	done <<<"${tests[$s]}"
+	if ((skipped && !fail)); then
+		note "Not fully tested yet; it is offered again next time (nothing was changed)."
+		return 0
+	fi
 	if ((fail)); then
 		warn "${title[$s]} is not working as expected. The details are logged for the agent."
 		if ask "Undo it for now? (it can be retried later)" n; then undo_stage "$s"; fi
@@ -257,6 +286,7 @@ report_broken() {
 	if ask "Undo ${title[$s]} for now? (it can be retried later)" n; then undo_stage "$s"; fi
 	put "tested_$s" failed
 }
+declare -A asked_this_run=()   # a skipped test is not asked again in the same run
 test_round() { # test everything testable, in order, until nothing changes
 	local s progress=1
 	while ((progress)); do
@@ -264,7 +294,7 @@ test_round() { # test everything testable, in order, until nothing changes
 		for s in "${stages[@]}"; do
 			classify "$s"
 			case $CLASS in
-			ready) test_stage "$s"; progress=1 ;;
+			ready) [[ -n ${asked_this_run[$s]:-} ]] && continue; asked_this_run[$s]=1; test_stage "$s"; progress=1 ;;
 			broken) report_broken "$s"; progress=1 ;;
 			esac
 		done
@@ -348,7 +378,8 @@ next_step() {
 	done
 	if ((${#now[@]})); then echo "INSTALL ${now[*]} THEN none"; for s in "${now[@]}"; do echo "WHAT $s: ${what[$s]}"; done; return; fi
 	for s in "${restart_set[@]}"; do [[ ${alone[$s]} == yes ]] || batch+=("$s"); done
-	((${#batch[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
+	# an ALONE stage only goes first when no other restart is already waiting
+	((${#batch[@]} || ${#pend[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
 	if ((${#batch[@]})); then
 		for s in "${batch[@]}" "${pend[@]}"; do kinds+=("$(pending_kind "$s")"); done
 		echo "INSTALL ${batch[*]} THEN $(max_kind "${kinds[@]}")"
@@ -475,7 +506,7 @@ main() {
 		# 2. one restart for the restart-bound stages (ALONE stages each get their own)
 		local batch=()
 		for s in "${restart_set[@]}"; do [[ ${alone[$s]} == yes ]] || batch+=("$s"); done
-		((${#batch[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
+		((${#batch[@]} || ${#pend[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
 		if [[ -n $(get awaiting) && ${#pend[@]} -gt 0 ]]; then
 			restart "$(get awaiting | cut -d: -f1)" "${pend[@]}"   # asked before and not done yet
 		fi

@@ -61,6 +61,12 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
    - `RESTART`: ask the user to restart. pi comes back in herdr by itself.
 3. Repeat until `DONE`.
 
+Hands-on test rules:
+- Ask through `bash scripts/duo-ask.sh "question" [s]`: a notification with buttons, answerable without a keyboard, time-limited (prints yes/no/skip/timeout). The keyboard or touch may be what is broken.
+- Every wait for the user is bounded and has a stated fallback.
+- Test automatically whatever a script can test; ask only what needs eyes or hands.
+- After a keyboard moves between Bluetooth and USB, or a touch controller is reset, KDE can keep a key or touch "held". Advise pressing and releasing Ctrl, Alt, Shift and Fn before suspecting a driver.
+
 Any other root diagnostic goes through `agent-sudo.sh` as well. Give the bash tool a long timeout, because the user may need time.
 
 Features and future patches are data: add or edit a stage file ([stages/README.md](stages/README.md)); a re-run offers new and updated stages.
