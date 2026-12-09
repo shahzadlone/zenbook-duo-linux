@@ -3,9 +3,11 @@ TITLE="Touch & keyboard"
 WHAT="Top touchscreen works (no raydium crash); keyboard backlight and Fn keys"
 MODULES="touchscreen-hid keyboard-hid-asus"
 ACTIVATE=reboot          # replaces the touch driver binding at boot
+# The bottom screen stays off while the keyboard is docked (until stage dock), so
+# its touch is tested in stage dock.
 TESTS=(
-	"Touch the TOP screen: does the touch land right under your finger?"
-	"Touch the BOTTOM screen: does it respond?"
+	"Tap and drag on the TOP screen: does the pointer/touch follow right under your finger?"
+	"Press the keyboard backlight key: does the backlight change?"
 )
 
 checks() {

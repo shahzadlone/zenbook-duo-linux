@@ -224,7 +224,14 @@ test_stage() {
 	ok "Automatic checks passed"
 	while IFS= read -r q; do
 		[[ -n $q ]] || continue
-		ask "$q" y || fail=1
+		if ! ask "$q" y; then
+			fail=1
+			local what_happened
+			printf '    %sWhat happened instead? (one line, Enter to skip)%s › ' "$D" "$N"
+			read -r what_happened </dev/tty || what_happened=""
+			logline "  ! $s: $q -> no; user: ${what_happened:-(no details)}"
+			put "report_$s" "${what_happened:-no details}"
+		fi
 	done <<<"${tests[$s]}"
 	if ((fail)); then
 		warn "${title[$s]} is not working as expected. The details are logged for the agent."
