@@ -7,9 +7,10 @@ MODULES="sensors-ish-firmware sensors-accel-mount"
 ACTIVATE=live
 FALLBACK=poweroff
 TEST_AFTER="dock"        # on KDE the rotation itself is done by duo-rotate (stage dock)
+# The agent detects the rotation itself (kscreen-doctor output rotation changes); only
+# "upright" needs eyes.
 TESTS=(
-	"With the keyboard off, stand the laptop up sideways like a book: do both screens rotate after about a second?"
-	"Turn it back to normal: do both screens rotate back? (You can put the keyboard back afterwards.)"
+	"Lift the keyboard and stand the laptop up sideways like a book, then back: was the picture upright on both screens, and did it rotate back?"
 )
 
 checks() {
