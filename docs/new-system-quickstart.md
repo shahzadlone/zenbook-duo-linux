@@ -61,13 +61,7 @@ The agent normally has no sudo. Everything except step 2 runs from agent tool ca
 
    The agent reads those logs afterwards. The user never needs to paste output.
 3. **Verify** (agent, after the reboot): run the verifier again. Expect 8 passes, with only the Bluetooth pairing missing.
-4. **Pair** (agent starts it; the user only detaches the keyboard):
-   - Start it in the background so it survives the tool call:
-     `mkdir -p .local/pairing && (setsid nohup bash scripts/pair-duo-keyboard.sh > .local/pairing/run.out 2>&1 &)`
-   - Then tell the user:
-     > Take the keyboard off and press F11 once. You don't need to type anything.
-   - Watch with `bash scripts/watch-pairing.sh`. It returns as soon as a new line appears or the run finishes (at most 45 s). Exit 1 means still running, so call it again. Relay each new line to the user immediately. Do not wait for the process to exit, and do not use long sleep loops: the user is holding a detached keyboard. Pairing normally completes within seconds of pressing F11. The script scans for up to 5 minutes and retries by itself, and finishes with `Keyboard paired ...`.
-   - If a 6-digit code ever appears, it is also shown in a desktop popup. The user types it on the **detached** keyboard and presses Enter; nothing appears on screen while they type, which is normal. Tell them that explicitly, because users assume a detached, unpaired keyboard "can't type".
+4. **Pair** using the [secure pairing and recovery checklist below](#secure-keyboard-pairing-and-recovery). Keep an external keyboard and mouse available until both detached and docked typing pass.
 5. **Confirm by hand** with the user:
    - The top screen, bottom screen and pen respond, and touches land under the finger.
    - The keyboard types while detached and again after re-docking.
@@ -78,13 +72,19 @@ The agent normally has no sudo. Everything except step 2 runs from agent tool ca
 
 To undo, run `bash scripts/undo-ux8407aa-input-fixes.sh` (it unpairs, reverts both modules with sudo, then asks for a reboot). Use `--bluetooth-only` to unpair only. If the desktop is unusable, boot the pre-apply snapper snapshot or the LTS kernel from the boot menu instead.
 
-## Pairing details (learned 2026-12-09)
+## Secure keyboard pairing and recovery
 
-- **The Duo keyboard accepts "Just Works" pairing (no code).** The script tries that first with `bluetoothctl --agent NoInputNoOutput`, then falls back to passkey entry.
-- Pitfall: an interactive `bluetoothctl` registers its own default agent, which asks for a passkey. Sending `agent NoInputNoOutput` afterwards only prints "Agent is already registered", and nothing changes. Select the agent with the `--agent` command-line option.
-- The first attempt failed because a passkey was displayed and never typed; the link then timed out (`AuthenticationFailed`/`Canceled`).
-- Each pairing-mode entry (F11) can give the keyboard a new address. The script matches the keyboard by name (`ASUS Zenbook Duo Keyboard`) and removes stale unpaired entries.
-- **Open question (DUO-013):** after a Just Works pairing, bluetoothd logged `Error reading PNP_ID value`. The Bluetooth HID device then appeared as `0005:0000:0000` instead of `0005:0B05:1CD8`. Typing works through `hid-generic`, but `hid-asus` (backlight, Fn keys) cannot bind over Bluetooth. Hypothesis, untested: the keyboard serves the PnP ID only on an authenticated link. The pairing script and the verifier detect this state. To test the hypothesis, re-pair with `bash scripts/pair-duo-keyboard.sh --secure` (passkey shown in a popup).
+On the UX8407AA, a fresh passkey bond restored detached typing and a subsequent reconnect without another code. No driver change or reboot was needed. Do not erase a working pairing as routine setup.
+
+1. **Protect input first.** Install the dock guard first. Its safe default keeps the Duo's Bluetooth blocked even on lift. Keep an external keyboard and mouse available. Pairing itself needs no sudo. Announce any separate privileged install in chat and get confirmation before opening a password prompt; use the external keyboard if the docked one is unreliable.
+2. **Identify the keyboard on this machine.** Use `bluetoothctl devices` and `bluetoothctl info <address>`; verify the Duo name. Never copy another machine's address or reset the Bluetooth controller. For a new keyboard, skip removal. For a broken existing bond, explain the loss of the saved pairing and get permission before `bluetoothctl remove <address>`: otherwise BlueZ may silently connect instead of starting fresh pairing.
+3. **Pair while lifted.** Detect USB detach; temporarily unblock **only** the Duo if blocked. Run `bash scripts/pair-duo-keyboard.sh --secure --name '^ASUS Zenbook Duo Keyboard$' --timeout 125`. Press F11 on the detached keyboard. Enter the displayed six digits **on that keyboard**, then Enter; no characters appear. A passkey is not a sudo password. Keep pairing logs private. A cached device may emit RSSI changes without repeating its name.
+4. **Prove it types.** Check bonded and connected, observe the link for at least 75 seconds (past two prior disconnect intervals), then use a timed input box to test actual detached typing. On timeout, cancel or success, block the Duo **before** instructing a physical re-dock. Detect USB return and test actual docked typing too; a working touchpad or USB enumeration alone is insufficient.
+5. **Test the saved bond separately.** On the next lift, temporarily unblock and connect without F11 or another code; repeat both typing tests and restore the block. Only then consider a separately authorized automatic-handoff trial. These manual tests do **not** validate blocking only after docking, Bluetooth Fn/backlight keys, or reconnection after reboot.
+
+**Diagnostic lessons:** “Paired” with Just Works did not prove stable typing. A generic HID ID did not prevent typing, and secure pairing did not guarantee the ASUS ID. Check the whole Bluetooth trace: three host Disconnect commands followed passkey notifications by about 30 seconds; the first remote reason alone was misleading. Neither swapping HID drivers nor re-enumerating USB alone fixed that failure. See the [trial and its corrections](journey/2026-12-09.md).
+
+**Avoid unrelated false failures:** test touch in a touch-aware app, not the herdr terminal. Test dual-panel brightness while both panels are on, using the KDE slider rather than keys on a Bluetooth-blocked keyboard. Verify both readings and ask whether both visibly dimmed. A planner result of `DONE` closes its stages, not the remaining hardware issues.
 
 ## Pitfalls for agents
 
