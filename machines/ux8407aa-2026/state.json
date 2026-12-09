@@ -38,8 +38,8 @@
       "planned_handling": "Stage dock. duo-rotate test build OK on Plasma 6.8.4. Turns eDP-2 off when docked and on when lifted; edits kwinoutputconfig.json (backed up by the stage script)."
     },
     "desktop-power-widget": {
-      "state": "deferred",
-      "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
+      "state": "applied",
+      "observation": "Optional install; added to bottom panel, counters readable and charger contract reported."
     },
     "display-dpcd-backlight": {
       "state": "validated",
@@ -94,8 +94,8 @@
       "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "touchpad-accel": {
-      "state": "deferred",
-      "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
+      "state": "applied",
+      "observation": "Optional install; Apple curve configured, verify in KWin after next login."
     },
     "touchpad-motion": {
       "state": "not_applied",
