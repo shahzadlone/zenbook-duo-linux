@@ -34,28 +34,28 @@
       "planned_handling": "Skip on current 7.3.1"
     },
     "desktop-kde-duo": {
-      "state": "not_applied",
-      "planned_handling": "Core integration candidate"
+      "state": "proposed_reviewed",
+      "planned_handling": "Stage dock. duo-rotate test build OK on Plasma 6.8.4. Turns eDP-2 off when docked and on when lifted; edits kwinoutputconfig.json (backed up by the stage script)."
     },
     "desktop-power-widget": {
-      "state": "not_applied",
-      "planned_handling": "Optional; defer"
+      "state": "deferred",
+      "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
     },
     "display-dpcd-backlight": {
       "state": "not_applied",
-      "planned_handling": "Candidate if brightness needs it"
+      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "display-dsc-10bit": {
       "state": "not_applied",
-      "planned_handling": "Defer until stable"
+      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "display-edp2-tcss": {
-      "state": "not_applied",
-      "planned_handling": "High-priority separate candidate"
+      "state": "proposed_reviewed",
+      "planned_handling": "Stage dock. 2026-12-09: patches apply to cachyos-7.3.8-1 with offsets only, test build OK (LLVM=1). Root post-checks verify the initramfs. Upstream validated on BIOS 310 (this machine: 305)."
     },
     "display-psr-et-off": {
       "state": "not_applied",
-      "planned_handling": "Conditional graphics candidate"
+      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "keyboard-hid-asus": {
       "state": "validated_usb",
@@ -63,47 +63,47 @@
     },
     "power-dtt": {
       "state": "not_applied",
-      "planned_handling": "Defer"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "power-kbd-lid-wake": {
       "state": "not_applied",
-      "planned_handling": "Candidate after sleep baseline"
+      "planned_handling": "Stage touchpad (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "power-profile-sync": {
       "state": "not_applied",
-      "planned_handling": "Defer until power baseline"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "power-runtime-pm": {
       "state": "not_applied",
-      "planned_handling": "Defer"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "power-tpm-rng": {
       "state": "not_applied",
-      "planned_handling": "Optional; defer"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "sensors-accel-mount": {
       "state": "not_applied",
-      "planned_handling": "With validated sensor setup"
+      "planned_handling": "Stage rotation (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "sensors-ish-firmware": {
       "state": "not_applied",
-      "planned_handling": "Core candidate if sensors fail"
+      "planned_handling": "Stage rotation (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "system-health": {
       "state": "not_applied",
-      "planned_handling": "Pair with validated fixes"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "touchpad-accel": {
-      "state": "not_applied",
-      "planned_handling": "Optional; defer"
+      "state": "deferred",
+      "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
     },
     "touchpad-motion": {
       "state": "not_applied",
-      "planned_handling": "Conditional input candidate"
+      "planned_handling": "Stage touchpad (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "touchpad-palm": {
       "state": "not_applied",
-      "planned_handling": "Input candidate after baseline"
+      "planned_handling": "Stage touchpad (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "touchscreen-hid": {
       "state": "validated",
@@ -111,11 +111,11 @@
     },
     "wifi-powersave-ac": {
       "state": "not_applied",
-      "planned_handling": "Optional; defer"
+      "planned_handling": "Stage power (scripts/duo-stage.sh); apply after the previous stage validates"
     },
     "wifi-roam-deauth": {
-      "state": "not_applied",
-      "planned_handling": "Defer unless roaming defect observed"
+      "state": "deferred",
+      "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
     }
   },
   "storage": {
