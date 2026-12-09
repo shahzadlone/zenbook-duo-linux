@@ -228,7 +228,8 @@ Start the agent **in the cloned repository** and give it the appropriate prompt.
 | [Troubleshooting](docs/open-issues.md) | Known issues, including [installer timeouts](docs/troubleshooting/installer-keyring-timeout.md) and [graphics freezes](docs/troubleshooting/graphics-freeze.md). |
 | [Evidence and logs](evidence/README.md) | Source material and [how to add diagnostic logs](logs/README.md). |
 | [Agent handoff](docs/handoff.md) | The current continuation point for the documented installation. |
-| [New UX8407AA quickstart](docs/new-system-quickstart.md) | One command, `bash scripts/duo-setup.sh`: applies every fix in order with sudo prompts, reboots and resumes, guided tests, keyboard pairing, power profile. |
+| [New UX8407AA quickstart](docs/new-system-quickstart.md) | One command, `bash scripts/duo-setup.sh`: every fix with the fewest restarts (2), guided checks and tests, resumes itself after restarts, keyboard pairing, power settings. |
+| [Stage definitions](stages/README.md) | One file per feature; add a file to ship a new patch or improvement. |
 | [UX8407AA feature stages](docs/ux8407aa-stages.md) | What each stage changes, its checks and its rollback. |
 | [Recording a trial](docs/workflow.md) | A repeatable workflow and [templates](templates/README.md) for preserving results. |
 

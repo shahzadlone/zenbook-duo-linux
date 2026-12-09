@@ -1,8 +1,41 @@
 # UX8407AA feature stages: making the Duo work like it does on Windows
 
-`scripts/duo-stage.sh` applies the reviewed Burakgon modules in **stages**. Each stage groups the modules behind one user-visible feature. Stages run in order. The user runs one stage at a time, then reboots or logs out and back in, then verifies. The agent runs everything else, read-only.
+Each **stage** groups the reviewed Burakgon modules behind one user-visible feature. Stages are defined as data in [`stages/`](../stages/README.md), one file per feature. To add a patch or improvement, add or edit a stage file; the scripts need no change.
 
-**Normally just run `bash scripts/duo-setup.sh`.** It drives all of this in one terminal: stages in order, sudo prompts, reboot/relogin with automatic resume, hands-on tests, keyboard pairing and the power profile. The commands below are the underlying steps.
+## The guided setup (normal path)
+
+```
+bash scripts/duo-setup.sh              # start or continue (user, in the KDE session)
+bash scripts/duo-setup.sh --status     # where it stands (read-only; the agent can run it)
+bash scripts/duo-setup.sh --retry S    # try a failed or undone stage again
+```
+
+**Order and restarts.** The plan is computed from the stage files, so that restarts stay few and everything that needs none comes first:
+1. **No restart:** stages with `ACTIVATE=none` (power) and `live` (rotation) are installed and tested at once.
+   - A `live` stage is tried without a restart. Only if its automatic checks fail does it join the next restart (rotation: a full power-off, because the sensor hub may need a cold start).
+   - `relogin` stages (touchpad) are installed now too, and become active with that restart.
+2. **One shared restart:** every `reboot`/`poweroff` stage without `ALONE` (dock). The UX8407AA uses a full power-off with the keyboard docked, which is exactly the case the dock fix is for.
+3. **Its own restart:** each `ALONE` stage (display; isolated because of DUO-001).
+
+On this machine that is **2 restarts** in total. The stage table below states what each one needs.
+
+**Each stage:** automatic checks first (`duo status`, plus the stage's `checks`), then short yes/no hands-on tests. Tests run in an order that follows the hands: the bottom-screen tests end with the keyboard lifted, and rotation is tested next. If a test fails, the setup offers to undo that stage, marks it for the agent, and carries on with the rest.
+
+**Interaction:** one confirmation and one sudo password per round, a spinner instead of build output, and a checklist overview.
+
+**Resume after a restart:** the setup reopens itself after the next login:
+- through herdr's program resume ([OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume)) when started in a herdr terminal;
+- otherwise through a KDE autostart entry (`~/.config/autostart/zenbook-duo-setup-resume.desktop`, removed when done).
+
+A lock prevents two copies from running.
+
+**State and updates:**
+- State and log are in `.local/setup/` (`state`, `setup.log`, `lock`).
+- Each stage records a fingerprint of its modules, `REVISION` and the reviewed checkout commit. When a stage file or the pinned checkout changes, a re-run offers that stage as an update and tests it again. New stage files appear as new steps.
+
+**Running inside herdr:** the herdr app keeps terminals and agent sessions across restarts. pi reports its own resume command, so the agent conversation comes back after a power-off as well; the setup does the same. Recommended setup: run the agent in one herdr tab and `bash scripts/duo-setup.sh` in another.
+
+## Single-stage tool (agents, debugging)
 
 ```
 bash scripts/duo-stage.sh list            # stages and what is applied
@@ -25,10 +58,10 @@ How `apply` works:
 | Stage | Modules | What the user gets | Activate | Risk notes |
 |---|---|---|---|---|
 | `input` | touchscreen-hid, keyboard-hid-asus | Top touch works (no raydium Oops); keyboard backlight and Fn keys | reboot | Validated 2026-12-09 |
-| `dock` | display-edp2-tcss, desktop-kde-duo | Lifting the keyboard turns the bottom screen on; docking turns it off; each touchscreen maps to its own panel; one brightness slider | reboot | Patched xe (DKMS) in the initramfs. Source check on 7.3.8-1 passed. See below |
-| `rotation` | sensors-ish-firmware, sensors-accel-mount | Sensor hub firmware (ASUS-signed, SHA-256-pinned download), accelerometer, both panels auto-rotate correctly | reboot | Downloads a vendor file from dlcdnets.asus.com |
-| `display` | display-dpcd-backlight, display-psr-et-off, display-dsc-10bit | Brightness keys and slider actually change the OLED panels; no ghost cursors; 10-bit colour | reboot | Adds a kernel parameter; PSR/DSC debugfs knobs. Keep separate from `dock` because of the DUO-001 display-freeze history |
-| `touchpad` | touchpad-palm, touchpad-motion, power-kbd-lid-wake | Palm rejection, disable-while-typing, no lost Bluetooth touchpad motion; the docked keyboard cannot wake the laptop in a bag | log out and back in | libinput quirks, plugin and hwdb; sleep hook |
+| `dock` | display-edp2-tcss, desktop-kde-duo | Lifting the keyboard turns the bottom screen on; docking turns it off; each touchscreen maps to its own panel; one brightness slider | power-off (shared restart) | Patched xe (DKMS) in the initramfs. Source check on 7.3.8-1 passed. See below |
+| `rotation` | sensors-ish-firmware, sensors-accel-mount | Sensor hub firmware (ASUS-signed, SHA-256-pinned download), accelerometer, both panels auto-rotate correctly | live (module reloads the sensor hub); power-off only if that fails | Downloads a vendor file from dlcdnets.asus.com |
+| `display` | display-dpcd-backlight, display-psr-et-off, display-dsc-10bit | Brightness keys and slider actually change the OLED panels; no ghost cursors; 10-bit colour | reboot, on its own | Adds a kernel parameter; PSR/DSC debugfs knobs. Keep separate from `dock` because of the DUO-001 display-freeze history |
+| `touchpad` | touchpad-palm, touchpad-motion, power-kbd-lid-wake | Palm rejection, disable-while-typing, no lost Bluetooth touchpad motion; the docked keyboard cannot wake the laptop in a bag | next login (rides along with the shared restart) | libinput quirks, plugin and hwdb; sleep hook |
 | `power` | power-dtt, power-profile-sync, power-runtime-pm, power-tpm-rng, wifi-powersave-ac, system-health | Windows-like PL1/PL2 limits, a real power-saver profile, lower idle drain, low Wi-Fi latency on AC, warnings after kernel updates | none | Changes power-profiles-daemon (blocks `platform_profile`) and enables thermald |
 
 Deferred, not in any stage:
@@ -127,4 +160,4 @@ Other saved settings:
 - One-boot off switch for the patched xe: the `xe.zenbook_duo_edp2_tcss=0` kernel parameter.
 
 ## Adding a stage or another model
-Add the stage to the `stages`, `mods`, `what` and `after` tables in `scripts/duo-stage.sh`. Add stage-specific checks to `extra_checks` and root checks to `duo-root-postchecks.sh`. For another model, do not reuse these stages; start with [Adapting to another ASUS laptop](new-system-quickstart.md#adapting-to-another-asus-laptop).
+Add a `stages/NN-name.stage` file (keys and hooks: [stages/README.md](../stages/README.md)). Root-side checks that `duo` only warns about go in `scripts/duo-root-postchecks.sh`. Before adding a module, review its upstream source as described in this repository's workflow. For another model, do not reuse these stages; start with [Adapting to another ASUS laptop](new-system-quickstart.md#adapting-to-another-asus-laptop).

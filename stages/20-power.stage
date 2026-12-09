@@ -1,0 +1,11 @@
+# Windows-like power behaviour. Everything here takes effect immediately.
+TITLE="Power & battery"
+WHAT="Windows-like power limits and profiles, lower idle drain, low Wi-Fi latency on AC, health checks"
+MODULES="power-dtt power-profile-sync power-runtime-pm power-tpm-rng wifi-powersave-ac system-health"
+ACTIVATE=none
+TESTS=(
+	"Click the battery icon in the panel, switch the power mode to Power Save and back: does it switch?"
+	"Unplug the charger for 10 seconds, then plug it back in: does everything keep running normally?"
+)
+
+after_tested() { setup_power_settings; }

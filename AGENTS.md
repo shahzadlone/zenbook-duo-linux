@@ -45,12 +45,13 @@ If a live user has not authorized risky hardware work, explain the concrete prop
 
 ## New-system fast path
 
-For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup.sh` in Konsole, keyboard docked. It:
-- applies every stage in order (touch/keyboard, dock/undock bottom screen, rotation, brightness, touchpad, power), prompting for sudo in that terminal;
-- reboots or logs out when needed and reopens itself after login to continue;
-- asks the hands-on tests and offers undo on a failure;
-- pairs the Bluetooth keyboard;
-- finally offers the saved power profile.
+For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup.sh` in the KDE session, keyboard docked (ideally in a herdr tab, so both the agent session and the setup survive restarts). It:
+- plans from `stages/*.stage` for the fewest restarts (no-restart stages first; live attempts before restarts; one shared restart; `ALONE` stages separately);
+- prompts for sudo once per step and reopens itself after each restart;
+- runs automatic checks, then yes/no hands-on tests, with undo on a failure;
+- pairs the keyboard and offers the saved power settings.
+
+Features and future patches are data: add or edit a stage file ([stages/README.md](stages/README.md)); a re-run offers new and updated stages.
 
 The agent's part:
 - Before: read-only `bash scripts/duo-stage.sh verify` and `bash scripts/duo-setup.sh --status`.

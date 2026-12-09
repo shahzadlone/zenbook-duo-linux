@@ -1,0 +1,18 @@
+# Sensors: ASUS-signed sensor hub firmware and the accelerometer mount matrix.
+# The module reloads the sensor hub, which usually brings the sensors up at once; if
+# the hub already gave up in this boot it needs a cold start (FALLBACK).
+TITLE="Auto-rotation"
+WHAT="Sensor hub firmware and accelerometer: both screens rotate with the laptop"
+MODULES="sensors-ish-firmware sensors-accel-mount"
+ACTIVATE=live
+FALLBACK=poweroff
+TEST_AFTER="dock"        # on KDE the rotation itself is done by duo-rotate (stage dock)
+TESTS=(
+	"With the keyboard off, stand the laptop up sideways like a book: do both screens rotate after about a second?"
+	"Turn it back to normal: do both screens rotate back? (You can put the keyboard back afterwards.)"
+)
+
+checks() {
+	if grep -qs accel /sys/bus/iio/devices/iio:device*/name; then echo "PASS  accelerometer present"
+	else echo "FAIL  no accelerometer (sensor hub firmware not loaded)"; return 1; fi
+}

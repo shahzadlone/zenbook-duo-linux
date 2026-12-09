@@ -1,0 +1,18 @@
+# OLED brightness through DPCD (kernel parameter, so a restart), PSR early transport
+# off, 10-bit DSC. Given its own restart because of this machine's earlier display
+# freeze (DUO-001): if anything goes wrong, it is clearly this stage.
+TITLE="Brightness & colour"
+WHAT="Brightness keys and slider dim the OLED screens; no ghost cursors; 10-bit colour"
+MODULES="display-dpcd-backlight display-psr-et-off display-dsc-10bit"
+ACTIVATE=reboot
+ALONE=yes
+TESTS=(
+	"Press the brightness keys (F7/F8, or Fn+F7/F8): do both screens get dimmer and brighter?"
+	"Move the mouse across the top screen for a while: no leftover ghost cursors?"
+	"Use it normally for a few minutes: no freeze or black screen?"
+)
+
+checks() {
+	if grep -qw 'xe.enable_dpcd_backlight=1' /proc/cmdline; then echo "PASS  OLED brightness through DPCD (xe.enable_dpcd_backlight=1 in this boot)"
+	else echo "FAIL  xe.enable_dpcd_backlight=1 not in this boot's command line (restart pending?)"; return 1; fi
+}

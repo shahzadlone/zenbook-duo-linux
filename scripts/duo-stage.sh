@@ -1,44 +1,58 @@
 #!/usr/bin/env bash
 # Staged, verified application of reviewed Burakgon modules on a UX8407AA.
+# For the guided all-in-one setup use scripts/duo-setup.sh; this is the single-stage tool.
 #
 #   bash scripts/duo-stage.sh list                 stages, modules, applied state
 #   bash scripts/duo-stage.sh verify [STAGE]       read-only checks + one NEXT step
-#   bash scripts/duo-stage.sh apply STAGE          user runs; asks for sudo once
+#   bash scripts/duo-stage.sh apply STAGE          user runs; asks for sudo
 #   bash scripts/duo-stage.sh undo STAGE           revert that stage's modules (sudo)
 #
-# Each stage groups modules that serve one user-visible feature. Stages are applied
-# in order, one at a time, with a reboot or re-login in between and a verify after.
-# Uses the SRC-001-fixed checkout (scripts/setup-burakgon-fixed.sh); never
-# --recommended. Logs: .local/trials/<UTC>-stage-<STAGE>/.
+# Stages are defined by the files in stages/ (see stages/README.md); this script has no
+# per-stage knowledge. Uses the SRC-001-fixed checkout (scripts/setup-burakgon-fixed.sh);
+# never --recommended. Logs: .local/trials/<UTC>-stage-<STAGE>/.
+# Can be sourced (by duo-setup.sh): it then only defines the functions and tables.
 set -uo pipefail
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 tool=$repo_root/.local/research/burakgon-fixed/duo
 state=/var/lib/zenbook-duo/modules
-
-stages=(input dock rotation display touchpad power)
-declare -A mods=(
-	[input]="touchscreen-hid keyboard-hid-asus"
-	[dock]="display-edp2-tcss desktop-kde-duo"
-	[rotation]="sensors-ish-firmware sensors-accel-mount"
-	[display]="display-dpcd-backlight display-psr-et-off display-dsc-10bit"
-	[touchpad]="touchpad-palm touchpad-motion power-kbd-lid-wake"
-	[power]="power-dtt power-profile-sync power-runtime-pm power-tpm-rng wifi-powersave-ac system-health"
-)
-declare -A what=(
-	[input]="top touchscreen works (no raydium crash), keyboard backlight/Fn keys"
-	[dock]="bottom screen turns on when the keyboard is lifted and off when docked; touch mapped per panel; one brightness slider"
-	[rotation]="sensor hub firmware, accelerometer, auto-rotate both panels correctly"
-	[display]="brightness keys change the OLED panels; no ghost cursors; 10-bit colour"
-	[touchpad]="palm rejection, disable-while-typing, smooth Bluetooth touchpad; no wake in the bag"
-	[power]="Windows-like power limits and profiles, lower idle power, Wi-Fi latency on AC, health checks"
-)
-declare -A after=(
-	[input]=reboot [dock]=reboot [rotation]=reboot [display]=reboot [touchpad]=relogin [power]=none
-)
+stage_dir=$repo_root/stages
 deferred="touchpad-accel (setuid preload into kwin_wayland), wifi-roam-deauth (patched mac80211; only for WPA3 mesh roaming), desktop-power-widget (optional panel widget)"
 
 die() { echo "error: $*" >&2; exit 2; }
 board() { cat /sys/class/dmi/id/board_name 2>/dev/null; }
+
+# ---- stage definitions (stages/NN-name.stage) -------------------------------------
+stages=()
+declare -A mods=() what=() title=() activate=() fallback=() alone=() test_after=() tests=() revision=() restart_note=() stage_file=()
+_stage_hooks=(checks before_apply activate_live after_tested)
+load_stages() {
+	local f s h
+	for f in "$stage_dir"/[0-9]*.stage; do
+		s=$(basename "$f" .stage); s=${s#*-}
+		unset TITLE WHAT MODULES ACTIVATE FALLBACK ALONE TEST_AFTER REVISION RESTART_NOTE
+		TESTS=()
+		for h in "${_stage_hooks[@]}"; do unset -f "$h"; done
+		# shellcheck disable=SC1090
+		source "$f" || die "cannot read $f"
+		[[ -n ${TITLE:-} && -n ${WHAT:-} && -n ${MODULES:-} && -n ${ACTIVATE:-} ]] || die "$f: TITLE, WHAT, MODULES and ACTIVATE are required"
+		[[ $ACTIVATE =~ ^(none|live|relogin|reboot|poweroff)$ ]] || die "$f: ACTIVATE must be none, live, relogin, reboot or poweroff"
+		stages+=("$s"); stage_file[$s]=$f
+		title[$s]=$TITLE; what[$s]=$WHAT; mods[$s]=$MODULES; activate[$s]=$ACTIVATE
+		fallback[$s]=${FALLBACK:-reboot}; alone[$s]=${ALONE:-no}; test_after[$s]=${TEST_AFTER:-}
+		revision[$s]=${REVISION:-1}; restart_note[$s]=${RESTART_NOTE:-}
+		tests[$s]=$(printf '%s\n' "${TESTS[@]}")
+		# keep each hook as <hook>__<stage>
+		for h in "${_stage_hooks[@]}"; do
+			declare -F "$h" >/dev/null && eval "$(declare -f "$h" | sed "1s/^$h /${h}__${s//-/_} /")"
+			unset -f "$h"
+		done
+	done
+	unset TITLE WHAT MODULES ACTIVATE FALLBACK ALONE TEST_AFTER REVISION RESTART_NOTE TESTS
+}
+has_hook() { declare -F "${1}__${2//-/_}" >/dev/null; }
+run_hook() { local h=$1 s=$2; shift 2; has_hook "$h" "$s" || return 0; "${h}__${s//-/_}" "$@"; }
+load_stages
+
 is_applied() { [[ -f $state/$1/applied ]]; }
 applied_epoch() { date -d "$(cat "$state/$1/applied")" +%s 2>/dev/null || echo 0; }
 boot_epoch() { echo $(( $(date +%s) - $(cut -d. -f1 /proc/uptime) )); }
@@ -47,66 +61,36 @@ session_epoch() { # start of the current graphical session (for "relogin" stages
 	t=$(ps -o lstart= -C kwin_wayland 2>/dev/null | head -1)
 	[[ -n $t ]] && date -d "$t" +%s || boot_epoch
 }
-stage_of() { local s; for s in "${stages[@]}"; do [[ " ${mods[$s]} " == *" $1 "* ]] && { echo "$s"; return; }; done; }
 valid_stage() { [[ -n ${mods[${1:-}]:-} ]] || die "unknown stage '${1:-}' (stages: ${stages[*]})"; }
+# what applies a stage: its definition, revision and the module checkout commit
+stage_fingerprint() {
+	local rev; rev=$(git -C "$(dirname "$tool")" rev-parse HEAD 2>/dev/null)
+	printf '%s|%s|%s' "${mods[$1]}" "${revision[$1]}" "$rev" | sha256sum | cut -c1-16
+}
 
 cmd_list() {
 	local s m mark
 	for s in "${stages[@]}"; do
-		printf '%-9s %s\n' "$s" "${what[$s]}"
+		printf '%-9s %-8s %s\n' "$s" "${activate[$s]}" "${what[$s]}"
 		for m in ${mods[$s]}; do
 			is_applied "$m" && mark="applied $(cut -c1-10 "$state/$m/applied")" || mark="-"
-			printf '          %-24s %s\n' "$m" "$mark"
+			printf '                   %-24s %s\n' "$m" "$mark"
 		done
 	done
 	echo "deferred: $deferred"
 	echo "optional final step: user power settings profile -> python3 scripts/power-config.py check|apply [NAME]"
 }
 
-# Stage-specific checks beyond `duo status`. Print PASS/FAIL lines; return failures.
-extra_checks() {
-	local s=$1 f=0 v
-	case $s in
-	input)
-		bash "$repo_root/scripts/verify-ux8407aa-input-fixes.sh" >/tmp/.duo-input.$$ 2>&1
-		grep -E '^(PASS|FAIL|WARN)' /tmp/.duo-input.$$; f=$(grep -c '^FAIL' /tmp/.duo-input.$$); rm -f /tmp/.duo-input.$$
-		;;
-	dock)
-		v=$(cat /sys/module/xe/parameters/zenbook_duo_edp2_tcss 2>/dev/null)
-		[[ $v == Y ]] && echo "PASS  patched xe running (zenbook_duo_edp2_tcss=Y)" || { echo "FAIL  patched xe not running (parameter '${v:-absent}')"; f=$((f + 1)); }
-		systemctl --user is-active -q zenbook-duo-rotate && echo "PASS  duo-rotate user service active" \
-			|| { echo "FAIL  duo-rotate not active (log out and back in, or: systemctl --user start zenbook-duo-rotate)"; f=$((f + 1)); }
-		local klog; klog=$(journalctl -k -b --no-pager 2>/dev/null)
-		if [[ $klog =~ (PHY\ B\ failed|DDI\ BUF\ B|Port\ B\ PLL\ not\ locked) ]]; then
-			echo "FAIL  eDP-2 PHY B errors in this boot's kernel log"; f=$((f + 1))
-		else echo "PASS  no eDP-2 PHY B errors this boot"; fi
-		local docked=0 e2
-		lsusb -d 0b05:1cd7 >/dev/null 2>&1 && docked=1
-		e2=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/Output:/{o=$3} o=="eDP-2" && /enabled|disabled/{print ($0 ~ /disabled/) ? "off" : "on"; exit}')
-		if [[ -n $e2 ]]; then
-			if (( docked )) && [[ $e2 == off ]] || (( !docked )) && [[ $e2 == on ]]; then
-				echo "PASS  bottom screen $e2 with keyboard $( ((docked)) && echo docked || echo lifted)"
-			else echo "FAIL  bottom screen $e2 but keyboard $( ((docked)) && echo docked || echo lifted)"; f=$((f + 1)); fi
-		fi
-		;;
-	rotation)
-		if [[ -n $(grep -l accel /sys/bus/iio/devices/iio:device*/name 2>/dev/null) ]]; then echo "PASS  accelerometer present"
-		else echo "FAIL  no accelerometer (ISH firmware not loaded)"; f=$((f + 1)); fi
-		;;
-	esac
-	return "$f"
-}
-
 # stage_check STAGE: print the stage's checks; set STAGE_STATE to one of
-#   none (nothing applied), partial, pending (own status fails, applied after this
-#   boot/login: activation needed), ok, fail
+#   none (nothing applied), partial, pending (checks fail and it was applied after this
+#   boot/login, so it is not active yet), ok, fail
 stage_check() {
 	local s=$1 m out fails own napplied=0 pending=0 n=0 ref ef erc
 	for m in ${mods[$s]}; do
 		n=$((n + 1)); is_applied "$m" || continue
 		napplied=$((napplied + 1))
-		[[ ${after[$s]} == relogin ]] && ref=$(session_epoch) || ref=$(boot_epoch)
-		[[ ${after[$s]} != none ]] && (( $(applied_epoch "$m") > ref )) && pending=1
+		[[ ${activate[$s]} == relogin ]] && ref=$(session_epoch) || ref=$(boot_epoch)
+		[[ ${activate[$s]} != none ]] && (( $(applied_epoch "$m") > ref )) && pending=1
 	done
 	echo "== stage $s ($napplied/$n applied): ${what[$s]}"
 	if ((napplied == 0)); then echo "   not applied"; STAGE_STATE=none; return; fi
@@ -114,14 +98,16 @@ stage_check() {
 	out=$("$tool" status ${mods[$s]} 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
 	own=$(grep -c '^  ! ' <<<"$out")
 	grep -E '^  (✓|!) ' <<<"$out" | sed 's/^  ✓ /   ok    /; s/^  ! /   WARN  /'
-	ef=$(extra_checks "$s" | sed 's/^/   /'; exit "${PIPESTATUS[0]}"); erc=$?
+	ef=$(run_hook checks "$s" | sed 's/^/   /'; exit "${PIPESTATUS[0]}"); erc=$?
 	[[ -n $ef ]] && echo "$ef"
 	fails=$((own + erc))
 	if ((napplied < n)); then STAGE_STATE=partial
-	elif ((own && pending)); then echo "   (applied after the current boot or login: ${after[$s]} pending)"; STAGE_STATE=pending
+	elif ((fails && pending)); then echo "   (applied after the current boot or login: not active yet)"; STAGE_STATE=pending
 	elif ((fails)); then STAGE_STATE=fail
 	else STAGE_STATE=ok; fi
 }
+
+restart_word() { case $1 in relogin) echo "log out and back in" ;; reboot) echo "reboot" ;; poweroff) echo "power off and on" ;; *) echo "nothing" ;; esac; }
 
 cmd_verify() {
 	local only=${1:-} s next="" bad=0
@@ -134,9 +120,11 @@ cmd_verify() {
 		[[ $STAGE_STATE == ok ]] || bad=1
 		[[ -n $next ]] && continue
 		case $STAGE_STATE in
-		none) next="apply stage '$s': bash scripts/duo-stage.sh apply $s" ;;
+		none) next="bash scripts/duo-setup.sh (guided), or stage '$s' alone: bash scripts/duo-stage.sh apply $s" ;;
 		partial) next="stage '$s' is partly applied: bash scripts/duo-stage.sh apply $s" ;;
-		pending) next="${after[$s]} to activate stage '$s', then: bash scripts/duo-stage.sh verify $s" ;;
+		pending)
+			local k=${activate[$s]}; [[ $k == live ]] && k=${fallback[$s]}
+			next="$(restart_word "$k") to activate stage '$s', then: bash scripts/duo-stage.sh verify $s" ;;
 		fail) next="fix stage '$s' (see WARN/FAIL above), or undo it: bash scripts/duo-stage.sh undo $s" ;;
 		esac
 	done
@@ -146,25 +134,18 @@ cmd_verify() {
 	((bad == 0))
 }
 
+# cmd_apply STAGE: needs a valid sudo ticket or asks for the password itself
 cmd_apply() {
-	local s=$1 log
+	local s=$1 log m
 	valid_stage "$s"
 	((EUID != 0)) || die "run as your user; the script calls sudo itself"
 	[[ $(board) == UX8407AA ]] || die "board is '$(board)', not UX8407AA"
 	[[ -d /usr/lib/modules/$(uname -r)/build ]] || die "headers for $(uname -r) missing (install the matching *-headers package)"
-	[[ $s == dock && ${XDG_SESSION_TYPE:-} != wayland ]] && die "run stage 'dock' from the KDE Wayland session (desktop-kde-duo is per user)"
-	local i prev
-	for ((i = 0; i < ${#stages[@]}; i++)); do [[ ${stages[i]} == "$s" ]] && break; prev=${stages[i]}; done
-	if [[ -n ${prev:-} ]]; then
-		for m in ${mods[$prev]}; do is_applied "$m" || echo "note: earlier stage '$prev' is not fully applied ($m). Stages are designed to go in order."; done
-	fi
 	bash "$repo_root/scripts/setup-burakgon-fixed.sh" || die "Burakgon checkout setup failed"
 	log=$repo_root/.local/trials/$(date -u +%Y%m%dT%H%M%SZ)-stage-$s
 	mkdir -p -- "$log"
 	cmd_verify "$s" >"$log/verify-before.txt" 2>&1
-	# desktop-kde-duo edits KWin's output config and its revert does not undo that
-	[[ $s == dock && -f ~/.config/kwinoutputconfig.json ]] && cp -a ~/.config/kwinoutputconfig.json "$log/kwinoutputconfig.json.before" \
-		&& echo "Backed up ~/.config/kwinoutputconfig.json to $log/"
+	run_hook before_apply "$s" "$log" || die "stage '$s' cannot be applied here (see above)"
 	echo "Applying stage '$s': ${mods[$s]}"
 	echo "(a snapper snapshot is taken first; logs: $log)"
 	sudo -v || die "sudo failed"
@@ -181,10 +162,13 @@ cmd_apply() {
 		echo "ask the agent to read $log/apply.txt, or undo with: bash scripts/duo-stage.sh undo $s"
 		return 1
 	fi
-	case ${after[$s]} in
-	reboot) echo "NEXT: reboot, then: bash scripts/duo-stage.sh verify $s" ;;
-	relogin) echo "NEXT: log out and back in, then: bash scripts/duo-stage.sh verify $s" ;;
-	*) echo "NEXT: bash scripts/duo-stage.sh verify $s" ;;
+	for m in ${mods[$s]}; do is_applied "$m" || { echo "FAIL  module $m is not recorded as applied"; return 1; }; done
+	if [[ ${activate[$s]} == live ]]; then run_hook activate_live "$s"; fi
+	echo "fingerprint $(stage_fingerprint "$s")" >"$log/fingerprint"
+	case ${activate[$s]} in
+	none) echo "NEXT: active now: bash scripts/duo-stage.sh verify $s" ;;
+	live) echo "NEXT: bash scripts/duo-stage.sh verify $s (if it fails: $(restart_word "${fallback[$s]}"))" ;;
+	*) echo "NEXT: $(restart_word "${activate[$s]}"), then: bash scripts/duo-stage.sh verify $s" ;;
 	esac
 }
 
@@ -198,7 +182,8 @@ cmd_undo() {
 	# reverse order within the stage
 	local rev=() m; for m in ${mods[$s]}; do rev=("$m" "${rev[@]}"); done
 	sudo "$tool" revert "${rev[@]}" 2>&1 | tee "$log"
-	echo "NEXT: ${after[$s]/none/nothing further}; log: $log"
+	local k=${activate[$s]}; [[ $k == live ]] && k=${fallback[$s]}
+	echo "NEXT: $(restart_word "$k") to finish; log: $log"
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0

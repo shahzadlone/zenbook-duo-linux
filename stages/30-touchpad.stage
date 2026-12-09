@@ -1,0 +1,10 @@
+# Touchpad behaviour. libinput reads its quirks when KDE starts, so this activates
+# at the next login; the setup rides along with a restart that happens anyway.
+TITLE="Touchpad"
+WHAT="Palm rejection, pause while typing, smooth Bluetooth touchpad; keys can't wake it in a bag"
+MODULES="touchpad-palm touchpad-motion power-kbd-lid-wake"
+ACTIVATE=relogin
+TESTS=(
+	"With the keyboard on the laptop, type a sentence and touch the touchpad right away: is it ignored while typing and fine a moment later?"
+	"Rest your palm on the touchpad edge while typing: does the cursor stay still?"
+)

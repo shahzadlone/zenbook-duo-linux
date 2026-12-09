@@ -2,7 +2,16 @@
 
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
-## 2026-12-09 (latest): one-command setup
+## 2026-12-09 (latest): planned, data-driven setup
+
+`bash scripts/duo-setup.sh` now plans from `stages/*.stage`:
+- now: power, plus rotation tried live, plus touchpad installed;
+- one power-off with the keyboard docked: dock, which also activates touchpad and, if needed, rotation;
+- one reboot: display, isolated.
+
+It resumes via herdr OSC 7577 or KDE autostart. Next: the user runs it. The agent reads `.local/setup/setup.log` and records the results.
+
+## 2026-12-09: one-command setup
 
 The user chose to run root steps themselves, but through one guided command: `bash scripts/duo-setup.sh` (resumes itself after reboots). Next: the user runs it with the keyboard docked. The agent then reads `.local/setup/setup.log`, checks the dock stage and DUO-013, and records the results.
 

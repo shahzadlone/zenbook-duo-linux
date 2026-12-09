@@ -1,0 +1,18 @@
+# Touch and keyboard: the top touchscreen and the keyboard's Fn keys/backlight.
+TITLE="Touch & keyboard"
+WHAT="Top touchscreen works (no raydium crash); keyboard backlight and Fn keys"
+MODULES="touchscreen-hid keyboard-hid-asus"
+ACTIVATE=reboot          # replaces the touch driver binding at boot
+TESTS=(
+	"Touch the TOP screen: does the touch land right under your finger?"
+	"Touch the BOTTOM screen: does it respond?"
+)
+
+checks() {
+	local out
+	out=$(bash "$repo_root/scripts/verify-ux8407aa-input-fixes.sh" 2>&1)
+	grep -E '^(PASS|FAIL|WARN)' <<<"$out"
+	return "$(grep -c '^FAIL' <<<"$out")"
+}
+
+after_tested() { setup_pair_keyboard; }

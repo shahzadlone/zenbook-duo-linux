@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# One command for the whole UX8407AA setup, in order, in one terminal:
+# Guided setup for the ASUS Zenbook Duo UX8407AA: one command, one terminal.
 #
-#   bash scripts/duo-setup.sh
+#   bash scripts/duo-setup.sh            start or continue
+#   bash scripts/duo-setup.sh --status   where it stands (read-only)
+#   bash scripts/duo-setup.sh --retry S  try a failed or undone stage again
 #
-# It works out what is already done, then for each remaining step asks before
-# doing it: applies a stage (sudo prompts right here), reboots or logs out when
-# a stage needs it and reopens itself after the next login to continue, walks
-# through the hands-on tests with yes/no questions (offering to undo a stage
-# that fails), pairs the Bluetooth keyboard, and finally applies the saved
-# power settings profile. Safe to re-run at any time: finished steps are skipped.
-#
-#   --resume     (used by the autostart entry after a reboot/login)
-#   --status     show where the setup stands and exit
-# Log: .local/setup/setup.log (the agent reads it; nothing needs to be pasted).
+# The features ("stages") come from stages/*.stage; see stages/README.md. The plan
+# keeps restarts to a minimum: everything that works without a restart is installed
+# and tested first; changes that might not need a restart are tried live and only
+# get a restart if their checks fail; the remaining restart-bound stages share one
+# restart (stages marked ALONE get their own). Every stage gets automatic checks,
+# then short yes/no hands-on tests, and can be undone on the spot.
+# After a restart the setup reopens by itself (herdr program resume and KDE autostart).
+# Re-running is always safe: it only does what is missing, and offers new or updated stages.
+# State and log: .local/setup/ (the agent reads setup.log; nothing needs to be pasted).
 set -uo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=duo-stage.sh
@@ -20,30 +21,141 @@ source "$here/duo-stage.sh"
 sdir=$repo_root/.local/setup
 mkdir -p "$sdir"
 log=$sdir/setup.log
-statef=$sdir/state            # key=value lines: tested_<stage>=yes, awaiting=<stage>:<boot_id or session>
+statef=$sdir/state
 autostart=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/zenbook-duo-setup-resume.desktop
 power_profile=default
 
-B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'
-say() { printf '%s\n' "$*"; printf '%s %s\n' "$(date '+%F %T')" "$*" | sed 's/\x1b\[[0-9;]*m//g' >>"$log"; }
-step() { echo; say "${B}==> $*${N}"; }
-ask() { # ask "question" [default y|n] -> 0 yes, 1 no
+# ---- look ---------------------------------------------------------------------------
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+	B=$'\e[1m' D=$'\e[2m' I=$'\e[3m' G=$'\e[38;5;114m' Y=$'\e[38;5;221m' R=$'\e[38;5;203m' C=$'\e[38;5;117m' M=$'\e[38;5;183m' N=$'\e[0m'
+else B="" D="" I="" G="" Y="" R="" C="" M="" N=""; fi
+cols() { local c; c=$(tput cols 2>/dev/null || echo 80); ((c > 90)) && c=90; echo "$c"; }
+logline() { printf '%s %s\n' "$(date '+%F %T')" "$*" | sed 's/\x1b\[[0-9;]*m//g' >>"$log"; }
+say() { printf '  %s\n' "$*"; logline "$*"; }
+note() { printf '  %s%s%s\n' "$D" "$*" "$N"; logline "$*"; }
+ok() { printf '  %s✔%s %s\n' "$G" "$N" "$*"; logline "OK $*"; }
+warn() { printf '  %s▲%s %s\n' "$Y" "$N" "$*"; logline "WARN $*"; }
+bad() { printf '  %s✘%s %s\n' "$R" "$N" "$*"; logline "FAIL $*"; }
+rule() { # rule "Title"
+	local t=" $1 " w; w=$(cols)
+	local n=$((w - ${#t} - 6)); ((n < 3)) && n=3
+	printf '\n  %s──%s%s%s%s%s\n\n' "$M" "$N$B" "$t" "$N$M" "$(printf '─%.0s' $(seq 1 "$n"))" "$N"
+	logline "== $1"
+}
+banner() {
+	local w k; w=$(($(cols) - 4)); k=$(uname -r)
+	local line; line=$(printf '─%.0s' $(seq 1 $((w - 2))))
+	printf '\n  %s╭%s╮%s\n' "$M" "$line" "$N"
+	printf '  %s│%s  %s◆ Zenbook Duo%s · Linux setup%*s%s│%s\n' "$M" "$N" "$B$C" "$N" $((w - 31)) "" "$M" "$N"
+	local sub="UX8407AA · ${XDG_CURRENT_DESKTOP:-desktop} · kernel $k"
+	printf '  %s│%s  %s%s%s%*s%s│%s\n' "$M" "$N" "$D" "$sub" "$N" $((w - 4 - ${#sub})) "" "$M" "$N"
+	printf '  %s╰%s╯%s\n' "$M" "$line" "$N"
+}
+ask() { # ask "question" [y|n] -> 0 yes / 1 no
 	local q=$1 d=${2:-y} a hint
-	[[ $d == y ]] && hint="[Y/n]" || hint="[y/N]"
+	[[ $d == y ]] && hint="Y/n" || hint="y/N"
 	while true; do
-		read -r -p "$q $hint " a </dev/tty || a=""
+		printf '  %s?%s %s %s(%s)%s › ' "$C" "$N" "$q" "$D" "$hint" "$N"
+		read -r a </dev/tty || a=$d
 		a=${a,,}; [[ -z $a ]] && a=$d
-		case $a in y | yes) echo "$(date "+%F %T")   > $q yes" >>"$log"; return 0 ;; n | no) echo "$(date "+%F %T")   > $q no" >>"$log"; return 1 ;; esac
+		case $a in
+		y | yes) logline "  ? $q -> yes"; return 0 ;;
+		n | no) logline "  ? $q -> no"; return 1 ;;
+		esac
 	done
 }
-get() { [[ -f $statef ]] && sed -n "s/^$1=//p" "$statef" | tail -1; }
-put() { touch "$statef"; sed -i "/^$1=/d" "$statef"; echo "$1=$2" >>"$statef"; }
-boot_id() { cat /proc/sys/kernel/random/boot_id; }
-session_id() { echo "${XDG_SESSION_ID:-$(boot_id)}"; }
+spin() { # spin "label" cmd...: run quietly (output to the log) with a spinner
+	local label=$1; shift
+	local frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0 t0=$SECONDS last rc w; w=$(($(cols) - 12 - ${#label}))
+	logline "run: $label"
+	("$@") >>"$log" 2>&1 &
+	local pid=$!
+	if [[ -t 1 ]]; then
+		while kill -0 "$pid" 2>/dev/null; do
+			last=$(tail -n1 "$log" | sed 's/\x1b\[[0-9;]*m//g; s/[[:cntrl:]]//g' | cut -c1-$((w > 10 ? w : 10)))
+			printf '\r\e[K  %s%s%s %s %s%s%s' "$C" "${frames:i++%${#frames}:1}" "$N" "$label" "$D" "$last" "$N"
+			sleep 0.12
+		done
+		printf '\r\e[K'
+	fi
+	wait "$pid"; rc=$?
+	if ((rc == 0)); then ok "$label ${D}($((SECONDS - t0)) s)${N}"; else bad "$label ${D}(exit $rc; see .local/setup/setup.log)${N}"; fi
+	return "$rc"
+}
 
+# ---- state ----------------------------------------------------------------------------
+get() { [[ -f $statef ]] && sed -n "s/^$1=//p" "$statef" | tail -1; }
+put() { touch "$statef"; sed -i "/^$1=/d" "$statef"; [[ -n $2 ]] && echo "$1=$2" >>"$statef"; return 0; }
+boot_id() { cat /proc/sys/kernel/random/boot_id; }
+rank() { case $1 in relogin) echo 1 ;; reboot) echo 2 ;; poweroff) echo 3 ;; *) echo 0 ;; esac; }
+max_kind() { local k best=none; for k in "$@"; do (($(rank "$k") > $(rank "$best"))) && best=$k; done; echo "$best"; }
+
+# classify STAGE -> CLASS: done failed undone apply update pending ready waitdeps broken
+classify() {
+	local s=$1 fp
+	CLASS=""
+	stage_check "$s" >>"$log" 2>&1
+	fp=$(stage_fingerprint "$s")
+	if [[ $STAGE_STATE != none && -z $(get "fp_$s") ]]; then put "fp_$s" "$fp"; fi   # baseline (applied before this setup)
+	if [[ $STAGE_STATE == ok && -n $(get "fp_$s") && $(get "fp_$s") != "$fp" ]]; then CLASS=update; return; fi
+	case $(get "tested_$s") in
+	yes) [[ $STAGE_STATE == ok ]] && { CLASS=done; return; } ;;
+	failed) CLASS=failed; return ;;
+	esac
+	[[ $(get "undone_$s") == yes && $STAGE_STATE == none ]] && { CLASS=undone; return; }
+	case $STAGE_STATE in
+	none | partial) CLASS=apply ;;
+	pending) CLASS=pending ;;
+	fail) [[ $(get "live_failed_$s") == yes ]] && CLASS=pending || CLASS=broken ;;
+	ok)
+		local d; CLASS=ready
+		for d in ${test_after[$s]}; do [[ $(get "tested_$d") == yes ]] || CLASS=waitdeps; done ;;
+	esac
+}
+pending_kind() { local s=$1 k=${activate[$s]}; [[ $k == live || $k == none ]] && k=${fallback[$s]}; echo "$k"; }
+
+overview() {
+	local s icon label
+	for s in "${stages[@]}"; do
+		classify "$s"
+		case $CLASS in
+		done) icon="$G✔$N"; label="${D}works$N" ;;
+		failed) icon="$R✘$N"; label="${R}needs a look$N" ;;
+		undone) icon="$D↺$N"; label="${D}undone$N" ;;
+		update) icon="$C↑$N"; label="${C}update available$N" ;;
+		pending) icon="$Y◐$N"; label="${Y}active after the restart$N" ;;
+		ready | waitdeps) icon="$C●$N"; label="${C}installed, to check$N" ;;
+		broken) icon="$R✘$N"; label="${R}checks fail$N" ;;
+		apply)
+			icon="$D○$N"
+			case ${activate[$s]} in
+			none | live) label="${D}no restart$N" ;;
+			relogin) label="${D}rides along with a restart$N" ;;
+			*) [[ ${alone[$s]} == yes ]] && label="${D}own restart$N" || label="${D}shared restart$N" ;;
+			esac ;;
+		esac
+		printf '   %s  %-34s %s\n' "$icon" "${title[$s]}" "$label"
+	done
+	printf '   %s  %-34s %s\n' "$( [[ $(get power_profile_done) == yes ]] && echo "$G✔$N" || echo "$D○$N")" "Your power settings" "${D}optional, at the end of Power$N"
+	echo
+}
+
+# ---- resume after a restart --------------------------------------------------------------
+# Program resume (OSC 7577, used by herdr): https://www.superlogical.com/rex/docs/build/program-resume
+osc_resume() { # osc_resume argv... | osc_resume --clear
+	[[ -n ${OSC7577_TOKEN:-} && -t 1 ]] || return 0
+	local body a args=() mac
+	if [[ $1 == --clear ]]; then body="pid=$$:time=$(date +%s):clear=1"
+	else
+		for a in "$@"; do args+=("$(printf '%s' "$a" | base64 -w0)"); done
+		body="pid=$$:time=$(date +%s):argv=$(IFS=,; echo "${args[*]}"):cwd=$(printf '%s' "$repo_root" | base64 -w0)"
+	fi
+	mac=$(printf '%s:%s' "$body" "$OSC7577_TOKEN" | sha256sum | cut -d' ' -f1)
+	printf '\e]7577;%s:mac=%s\e\\' "$body" "$mac"
+}
 install_resume() {
-	local term
-	if command -v konsole >/dev/null; then term="konsole --hold -e"; else term="xterm -hold -e"; fi
+	local term="konsole --hold -e"
+	command -v konsole >/dev/null || term="xterm -hold -e"
 	mkdir -p "$(dirname "$autostart")"
 	cat >"$autostart" <<EOF
 [Desktop Entry]
@@ -52,169 +164,257 @@ Name=Zenbook Duo setup (continue)
 Exec=$term bash "$here/duo-setup.sh" --resume
 X-KDE-autostart-phase=2
 EOF
+	osc_resume bash "$here/duo-setup.sh" --resume
 }
-remove_resume() { rm -f "$autostart"; }
+remove_resume() { rm -f "$autostart"; osc_resume --clear; }
 
-# Hands-on checks per stage: "question|undo-if-no"
-manual_tests() {
-	case $1 in
-	input) printf '%s\n' \
-		"Touch the TOP screen: does the touch land under your finger?" \
-		"Touch the BOTTOM screen: does it respond?" \
-		"Does the pen work (if you have it)?" ;;
-	dock) printf '%s\n' \
-		"LIFT the keyboard off the bottom screen. Does the bottom screen turn on within a few seconds?" \
-		"Put the keyboard back ON the bottom screen. Does the bottom screen turn off?" \
-		"Lift it again: does touching each screen act on that same screen?" ;;
-	rotation) printf '%s\n' \
-		"With the keyboard lifted, turn the laptop sideways (book position). Do both screens rotate after about a second?" ;;
-	display) printf '%s\n' \
-		"Press the brightness keys: do both screens get dimmer and brighter?" \
-		"Move the mouse around the top screen for a bit: no leftover ghost cursors?" ;;
-	touchpad) printf '%s\n' \
-		"Type a sentence, then immediately use the touchpad: is it paused while you type and fine afterwards?" \
-		"Rest your palm on the touchpad edge while typing: the cursor stays still?" ;;
-	power) printf '%s\n' \
-		"Unplug the charger for a moment: does the system keep running normally (no freeze)?" ;;
-	esac
+# ---- sudo: one password per round --------------------------------------------------------
+keepalive=""
+sudo_start() {
+	sudo -n true 2>/dev/null || note "Your password is needed once for this step."
+	sudo -v || { bad "sudo failed"; exit 1; }
+	( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) &
+	keepalive=$!
 }
+sudo_stop() { [[ -n $keepalive ]] && kill "$keepalive" 2>/dev/null; keepalive=""; }
+trap 'sudo_stop' EXIT
+trap 'echo; note "Stopped. Run  bash scripts/duo-setup.sh  to continue where you left off."; exit 130' INT
 
-run_manual_tests() { # returns 1 if the user reports a failure
-	local s=$1 q failed=0
-	[[ $(get "tested_$s") == yes ]] && return 0
-	step "Hands-on check for stage '$s' (${what[$s]})"
-	while IFS= read -r q; do
-		[[ -n $q ]] || continue
-		ask "$q" y || failed=1
-	done < <(manual_tests "$s")
-	if ((failed)); then
-		say "${Y}A check failed for stage '$s'.${N}"
-		if ask "Undo stage '$s' now (you can retry it later)?" n; then
-			cmd_undo "$s" 2>&1 | tee -a "$log"
-			put "tested_$s" no
-			activation "$s" "undo of stage '$s'"
-			return 1
-		fi
-		say "Keeping stage '$s'. Tell the agent which check failed; the log is $log"
-		ask "Continue with the next steps anyway?" n || exit 1
-	fi
-	put "tested_$s" yes
-}
-
-activation() { # activation STAGE REASON: reboot / relogin if the stage needs it
-	local s=$1 why=$2
-	case ${after[$s]} in
-	reboot)
-		put awaiting "$s:boot:$(boot_id)"
-		install_resume
-		say "The $why needs a ${B}reboot${N}. This setup reopens by itself after you log in again."
-		if ask "Reboot now?" y; then say "rebooting"; systemctl reboot; sleep 30; fi
-		say "Reboot when you are ready; the setup continues after the next login."
-		exit 0 ;;
-	relogin)
-		put awaiting "$s:session:$(session_id)"
-		install_resume
-		say "The $why needs you to ${B}log out and back in${N}. This setup reopens by itself after you log in."
-		if ask "Log out now?" y; then
-			qdbus6 org.kde.Shutdown /Shutdown logout 2>/dev/null || loginctl terminate-session "${XDG_SESSION_ID:-}"
-			sleep 30
-		fi
-		exit 0 ;;
-	esac
-}
-
-still_waiting() { # true if a reboot/relogin we asked for has not happened yet
-	local a s kind id
-	a=$(get awaiting); [[ -n $a ]] || return 1
-	IFS=: read -r s kind id <<<"$a"
-	if [[ $kind == boot && $id == "$(boot_id)" ]] || [[ $kind == session && $id == "$(session_id)" ]]; then
-		local need="reboot"; [[ $kind == session ]] && need="logout and login"
-		say "${Y}Stage '$s' is waiting for a $need.${N}"
-		activation "$s" "stage '$s'"
-	fi
-	put awaiting ""
-	return 1
-}
-
-pair_keyboard() {
+# ---- steps used by stage hooks (stages/*.stage after_tested) -----------------------------
+setup_pair_keyboard() {
 	bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard' && return 0
-	step "Pair the keyboard over Bluetooth (so it works when detached)"
-	say "When asked: take the keyboard OFF and press F11 once. Nothing needs to be typed;"
-	say "if a 6-digit code ever pops up, type it on the detached keyboard and press Enter (it won't show on screen)."
-	ask "Pair the keyboard now?" y || return 0
-	python3 "$here/auto-pair-duo-keyboard.py" 2>&1 | tee -a "$log"
-	ask "Put the keyboard back on (docked) when you are done. Does it type while detached?" y \
-		|| say "Pairing problem noted in the log for the agent."
+	rule "Bluetooth keyboard"
+	say "So the keyboard also works when it is lifted off the laptop."
+	ask "Pair it now? (about a minute)" y || return 0
+	say "Take the keyboard ${B}off${N} the laptop and press ${B}F11${N} once."
+	note "Nothing needs to be typed. If a 6-digit code pops up, type it on the keyboard and press Enter."
+	python3 "$here/auto-pair-duo-keyboard.py" 2>&1 | tee -a "$log" | sed "s/^/    $D/; s/\$/$N/"
+	ask "With the keyboard off the laptop: does it type?" y && ok "Keyboard paired" || warn "Pairing problem noted for the agent"
+	note "You can put the keyboard back on."
 }
-
-final_power_profile() {
+setup_power_settings() {
 	[[ $(get power_profile_done) == yes ]] && return 0
-	step "Optional: your saved power settings (profile '$power_profile')"
-	python3 "$here/power-config.py" show "$power_profile" | tee -a "$log"
-	if python3 "$here/power-config.py" check "$power_profile" >>"$log" 2>&1; then
-		say "${G}This machine already uses these power settings.${N}"
-	elif ask "Apply these power settings here?" y; then
-		python3 "$here/power-config.py" apply "$power_profile" 2>&1 | tee -a "$log"
+	if python3 "$here/power-config.py" check "$power_profile" >>"$log" 2>&1; then put power_profile_done yes; return 0; fi
+	rule "Your power settings"
+	say "Your saved settings (profile '$power_profile'): what happens on charger, battery and low battery."
+	echo
+	python3 "$here/power-config.py" show "$power_profile" | sed "s/^/    /"
+	echo
+	if ask "Use these settings on this laptop?" y; then
+		python3 "$here/power-config.py" apply "$power_profile" >>"$log" 2>&1 && ok "Power settings applied" || warn "Some settings could not be applied (see the log)"
 	fi
 	put power_profile_done yes
 }
 
-status() {
+# ---- testing ---------------------------------------------------------------------------
+undo_stage() {
+	local s=$1
+	sudo_start
+	spin "Undoing ${title[$s]}" cmd_undo "$s"
+	sudo_stop
+	put "undone_$s" yes; put "fp_$s" ""; put "live_failed_$s" ""
+	local k; k=$(pending_kind "$s")
+	[[ $k != none ]] && note "Fully gone after the next $(restart_word "$k" | sed 's/power off and on/power-off/')."
+}
+# test_stage STAGE: automatic checks were done by classify (CLASS ready); now the user
+test_stage() {
+	local s=$1 q fail=0
+	rule "${title[$s]}"
+	note "${what[$s]}"
+	ok "Automatic checks passed"
+	while IFS= read -r q; do
+		[[ -n $q ]] || continue
+		ask "$q" y || fail=1
+	done <<<"${tests[$s]}"
+	if ((fail)); then
+		warn "${title[$s]} is not working as expected. The details are logged for the agent."
+		if ask "Undo it for now? (it can be retried later)" n; then undo_stage "$s"; fi
+		put "tested_$s" failed
+		return 1
+	fi
+	put "tested_$s" yes; put "fp_$s" "$(stage_fingerprint "$s")"; put "live_failed_$s" ""
+	ok "${B}${title[$s]} works${N}"
+	run_hook after_tested "$s"
+}
+# report automatic-check failures of an applied, active stage
+report_broken() {
+	local s=$1
+	rule "${title[$s]}"
+	bad "Automatic checks failed:"
+	stage_check "$s" 2>&1 | grep -E 'WARN|FAIL' | sed "s/^ */    $D/; s/\$/$N/" | tee -a "$log"
+	if ask "Undo ${title[$s]} for now? (it can be retried later)" n; then undo_stage "$s"; fi
+	put "tested_$s" failed
+}
+test_round() { # test everything testable, in order, until nothing changes
+	local s progress=1
+	while ((progress)); do
+		progress=0
+		for s in "${stages[@]}"; do
+			classify "$s"
+			case $CLASS in
+			ready) test_stage "$s"; progress=1 ;;
+			broken) report_broken "$s"; progress=1 ;;
+			esac
+		done
+	done
+}
+
+# ---- installing and restarting ---------------------------------------------------------------
+install_stages() { # install_stages STAGE...: one confirmation, one password
 	local s
-	for s in "${stages[@]}"; do stage_check "$s" >/dev/null; printf '%-9s %-8s tested=%s\n' "$s" "$STAGE_STATE" "$(get "tested_$s")"; done
-	bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard' && echo "keyboard  paired" || echo "keyboard  not paired"
-	echo "power     $(get power_profile_done)"
+	sudo_start
+	for s in "$@"; do
+		if ! spin "Installing ${title[$s]}$([[ $s == dock ]] && echo " (builds a display driver, a few minutes)")" cmd_apply "$s"; then
+			sudo_stop
+			bad "${title[$s]} did not install cleanly, so nothing will restart."
+			ask "Undo ${title[$s]}?" y && undo_stage "$s"
+			note "Ask the agent to read .local/setup/setup.log."
+			exit 1
+		fi
+		put "fp_$s" "$(stage_fingerprint "$s")"; put "undone_$s" ""; put "tested_$s" ""
+	done
+	sudo_stop
+}
+restart() { # restart KIND STAGE...: the stages' RESTART_NOTE lines are shown
+	local kind=$1 s; shift
+	put awaiting "$kind:$(boot_id):${XDG_SESSION_ID:-}"
+	install_resume
+	rule "Restart"
+	case $kind in
+	poweroff)
+		say "Next: ${B}switch the laptop off, then on again${N} (a full power-off, not a restart)."
+		say "  ${C}•${N} After you log in, this setup opens again and carries on." ;;
+	reboot)
+		say "Next: ${B}restart${N}. After you log in, this setup opens again and carries on." ;;
+	relogin)
+		say "Next: ${B}log out and back in${N}. This setup opens again and carries on." ;;
+	esac
+	for s in "$@"; do [[ -n ${restart_note[$s]} ]] && say "  ${C}•${N} ${restart_note[$s]}"; done
+	echo
+	local verb=Restart; [[ $kind == poweroff ]] && verb="Power off"; [[ $kind == relogin ]] && verb="Log out"
+	if ask "$verb now?" y; then
+		logline "$kind"; sudo_stop
+		case $kind in
+		poweroff) systemctl poweroff ;;
+		reboot) systemctl reboot ;;
+		relogin) qdbus6 org.kde.Shutdown /Shutdown logout ;;
+		esac
+	else
+		note "Whenever you're ready. Leave this window open or close it; the setup continues after you log in."
+	fi
+	sleep infinity
+}
+
+status() {
+	banner
+	overview
+	local a; a=$(get awaiting)
+	[[ -n $a ]] && note "Waiting for: $(restart_word "${a%%:*}")."
+	note "Log: .local/setup/setup.log · State: .local/setup/state"
 }
 
 main() {
-	[[ -t 0 || -e /dev/tty ]] || die "run this in a terminal"
-	((EUID != 0)) || die "run as your user (not with sudo); it asks for sudo when needed"
+	((EUID != 0)) || die "run as your user (not with sudo); it asks for the password when needed"
 	[[ $(board) == UX8407AA ]] || die "this setup is for the UX8407AA; board is '$(board)' (see docs/new-system-quickstart.md)"
 	[[ ${1:-} == --status ]] && { status; exit 0; }
-	say "${B}Zenbook Duo UX8407AA setup${N} (kernel $(uname -r)); log: $log"
-	[[ ${1:-} == --resume ]] && say "Continuing after the reboot/login."
-	still_waiting
-	bash "$here/setup-burakgon-fixed.sh" >>"$log" 2>&1 || die "preparing the reviewed module checkout failed (see $log)"
+	if [[ ${1:-} == --retry ]]; then
+		valid_stage "${2:-}"
+		put "tested_$2" ""; put "undone_$2" ""; put "live_failed_$2" ""
+		set -- --resume
+	fi
+	exec 9>"$sdir/lock"
+	flock -n 9 || { echo "The setup is already open in another window; continue there. You can close this one."; exit 0; }
+	logline "start ${*:-} kernel $(uname -r) boot $(boot_id)"
+	banner
+	local a; a=$(get awaiting)
+	if [[ -n $a ]]; then
+		IFS=: read -r akind aboot asess <<<"$a"
+		if [[ $aboot != "$(boot_id)" || ($akind == relogin && $asess != "${XDG_SESSION_ID:-}") ]]; then
+			ok "Welcome back. Carrying on after the $(restart_word "$akind" | sed 's/power off and on/power-off/; s/log out and back in/new login/')."
+			put awaiting ""; remove_resume
+		fi
+	fi
+	[[ ${XDG_SESSION_TYPE:-} == wayland ]] || warn "Run this inside the KDE desktop (Wayland session)."
+	spin "Preparing the reviewed patch set" ${DUO_SETUP_PREP:-bash "$here/setup-burakgon-fixed.sh"} || exit 1
+	echo; overview
 
-	local s
-	for s in "${stages[@]}"; do
-		stage_check "$s" >>"$log" 2>&1
-		case $STAGE_STATE in
-		ok)
-			run_manual_tests "$s" || exit 0 ;;
-		none | partial)
-			step "Stage '$s': ${what[$s]}"
-			say "Modules: ${mods[$s]}. A snapshot is taken first; you will be asked for your sudo password."
-			if ! ask "Apply stage '$s' now?" y; then
-				say "Stopped before stage '$s'. Run this script again to continue."; remove_resume; exit 0
-			fi
-			if ! cmd_apply "$s" 2>&1 | tee -a "$log"; then
-				say "${R}Stage '$s' did not apply cleanly; NOT rebooting.${N} Ask the agent to read $log"
-				ask "Undo stage '$s' now?" y && cmd_undo "$s" 2>&1 | tee -a "$log"
-				exit 1
-			fi
-			activation "$s" "stage '$s'"
-			stage_check "$s" >>"$log" 2>&1
-			if [[ $STAGE_STATE != ok ]]; then
-				stage_check "$s"
-				say "${R}Stage '$s' applied but its checks do not pass.${N} Ask the agent to read $log"; exit 1
-			fi
-			run_manual_tests "$s" || exit 0 ;;
-		pending)
-			activation "$s" "stage '$s'" ;;
-		fail)
-			stage_check "$s" 2>&1 | tee -a "$log"
-			say "${R}Stage '$s' is applied but its checks fail.${N}"
-			if ask "Undo stage '$s'?" n; then cmd_undo "$s" 2>&1 | tee -a "$log"; activation "$s" "undo of stage '$s'"; fi
-			ask "Continue with the next stages anyway?" n || exit 1 ;;
-		esac
-		[[ $s == input ]] && pair_keyboard
+	local s round=0
+	while true; do
+		round=$((round + 1)); ((round > 20)) && { bad "Too many rounds; ask the agent."; exit 1; }
+		test_round
+
+		# 1. everything that needs no restart (or might not): install now
+		local now=() restart_set=() pend=() kinds=()
+		for s in "${stages[@]}"; do
+			classify "$s"
+			case $CLASS in
+			apply | update)
+				case ${activate[$s]} in
+				none | live | relogin) now+=("$s") ;;
+				*) restart_set+=("$s") ;;
+				esac ;;
+			pending) pend+=("$s") ;;
+			esac
+		done
+		if ((${#now[@]})); then
+			rule "No restart needed"
+			for s in "${now[@]}"; do say "${C}•${N} ${B}${title[$s]}${N}  ${D}${what[$s]}${N}"; done
+			echo
+			ask "Install these now?" y || { note "Stopped. Run  bash scripts/duo-setup.sh  to continue."; exit 0; }
+			install_stages "${now[@]}"
+			for s in "${now[@]}"; do
+				[[ ${activate[$s]} == live ]] || continue
+				classify "$s"
+				if [[ $CLASS == pending || $CLASS == broken ]]; then
+					put "live_failed_$s" yes
+					note "${title[$s]} did not come up without a restart; it will come up with the next one."
+				elif [[ $CLASS == waitdeps ]]; then
+					ok "${title[$s]}: automatic checks passed; tried by hand after $(for d in ${test_after[$s]}; do printf '%s ' "${title[$d]}"; done)"
+				fi
+			done
+			continue   # test what is now active, then plan again
+		fi
+
+		# 2. one restart for the restart-bound stages (ALONE stages each get their own)
+		local batch=()
+		for s in "${restart_set[@]}"; do [[ ${alone[$s]} == yes ]] || batch+=("$s"); done
+		((${#batch[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
+		if [[ -n $(get awaiting) && ${#pend[@]} -gt 0 ]]; then
+			restart "$(get awaiting | cut -d: -f1)" "${pend[@]}"   # asked before and not done yet
+		fi
+		if ((${#batch[@]})); then
+			rule "Needs a restart"
+			for s in "${batch[@]}"; do say "${C}•${N} ${B}${title[$s]}${N}  ${D}${what[$s]}${N}"; done
+			for s in "${pend[@]}"; do say "${C}•${N} ${title[$s]}  ${D}(installed; becomes active with this restart)${N}"; done
+			echo
+			note "A snapshot is taken first. If anything goes wrong, each part can be undone, and the boot menu"
+			note "offers the previous kernel and snapshots."
+			ask "Install now and restart?" y || { note "Stopped. Run  bash scripts/duo-setup.sh  to continue."; exit 0; }
+			install_stages "${batch[@]}"
+			for s in "${batch[@]}" "${pend[@]}"; do kinds+=("$(pending_kind "$s")"); done
+			restart "$(max_kind "${kinds[@]}")" "${batch[@]}" "${pend[@]}"
+		fi
+		if ((${#pend[@]})); then
+			for s in "${pend[@]}"; do kinds+=("$(pending_kind "$s")"); done
+			restart "$(max_kind "${kinds[@]}")" "${pend[@]}"
+		fi
+		break
 	done
-	final_power_profile
+
 	remove_resume
-	step "${G}All done.${N}"
-	status | tee -a "$log"
-	say "Re-run 'bash scripts/duo-setup.sh' at any time (e.g. after kernel updates); it only does what is missing."
+	rule "All done"
+	overview
+	local failed=()
+	for s in "${stages[@]}"; do [[ $(get "tested_$s") == failed ]] && failed+=("${title[$s]}"); done
+	if ((${#failed[@]})); then
+		warn "Needs a look by the agent: ${failed[*]}. Everything else works."
+		note "To try one again later:  bash scripts/duo-setup.sh --retry <stage>  ($(for s in "${stages[@]}"; do [[ $(get "tested_$s") == failed ]] && printf '%s ' "$s"; done))"
+	else
+		ok "${B}Everything works.${N}"
+	fi
+	note "Run  bash scripts/duo-setup.sh  again any time, e.g. after a kernel update or when new"
+	note "improvements arrive: it only does what is missing."
+	logline "finished"
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"

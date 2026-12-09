@@ -1,0 +1,41 @@
+# Bottom screen follows the keyboard. Needs the patched xe display driver (in the
+# boot image, so a restart), plus the duo-rotate user service from desktop-kde-duo.
+# A full power-off is used: a power-on with the keyboard docked is exactly the case
+# the driver patch fixes (xe #9196), so the first boot also tests it.
+TITLE="Bottom screen with the keyboard"
+WHAT="Bottom screen turns on when the keyboard is lifted and off when docked; touch per screen; one brightness slider"
+MODULES="display-edp2-tcss desktop-kde-duo"
+ACTIVATE=poweroff
+RESTART_NOTE="Keep the keyboard ON the bottom screen while it starts: that is the case this fixes."
+TESTS=(
+	"You powered on with the keyboard docked. LIFT it off now: does the bottom screen turn on within a few seconds?"
+	"Put the keyboard back on the bottom screen: does the bottom screen turn off?"
+	"Lift it again and touch each screen: does each touch act on the screen you touched?"
+)
+
+before_apply() {
+	[[ ${XDG_SESSION_TYPE:-} == wayland ]] || { echo "run this from the KDE Wayland session (desktop-kde-duo is per user)"; return 1; }
+	# desktop-kde-duo edits KWin's output config and its revert does not undo that
+	[[ -f ~/.config/kwinoutputconfig.json ]] && cp -a ~/.config/kwinoutputconfig.json "$1/kwinoutputconfig.json.before"
+	return 0
+}
+
+checks() {
+	local f=0 v klog docked=0 e2
+	v=$(cat /sys/module/xe/parameters/zenbook_duo_edp2_tcss 2>/dev/null)
+	[[ $v == Y ]] && echo "PASS  patched xe running (zenbook_duo_edp2_tcss=Y)" || { echo "FAIL  patched xe not running (parameter '${v:-absent}')"; f=$((f + 1)); }
+	systemctl --user is-active -q zenbook-duo-rotate && echo "PASS  duo-rotate user service active" \
+		|| { echo "FAIL  duo-rotate not active (systemctl --user start zenbook-duo-rotate)"; f=$((f + 1)); }
+	klog=$(journalctl -k -b --no-pager 2>/dev/null)
+	if [[ $klog =~ (PHY\ B\ failed|DDI\ BUF\ B|Port\ B\ PLL\ not\ locked) ]]; then
+		echo "FAIL  eDP-2 PHY B errors in this boot's kernel log"; f=$((f + 1))
+	else echo "PASS  no eDP-2 PHY B errors this boot"; fi
+	lsusb -d 0b05:1cd7 >/dev/null 2>&1 && docked=1
+	e2=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/Output:/{o=$3} o=="eDP-2" && /enabled|disabled/{print ($0 ~ /disabled/) ? "off" : "on"; exit}')
+	if [[ -n $e2 ]]; then
+		if { ((docked)) && [[ $e2 == off ]]; } || { ((!docked)) && [[ $e2 == on ]]; }; then
+			echo "PASS  bottom screen $e2 with the keyboard $( ((docked)) && echo docked || echo lifted)"
+		else echo "FAIL  bottom screen $e2 but the keyboard is $( ((docked)) && echo docked || echo lifted)"; f=$((f + 1)); fi
+	fi
+	return "$f"
+}

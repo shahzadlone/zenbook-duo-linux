@@ -22,14 +22,13 @@ The user, in Konsole, with the keyboard docked:
 bash scripts/duo-setup.sh
 ```
 
-It does everything below, plus all remaining stages, in order and in that one terminal:
-- asks before each step and prompts for sudo;
-- reboots or logs out when needed, and reopens itself after login (KDE autostart entry `zenbook-duo-setup-resume.desktop`, removed when finished);
-- asks yes/no hands-on tests and offers to undo a stage that fails;
-- pairs the keyboard;
-- offers the saved power profile.
+It does everything below, plus all remaining stages, in one terminal:
+- It plans for the fewest restarts. Everything that needs none (power, rotation) comes first. Then one power-off with the keyboard docked (bottom screen, plus touchpad). Then one restart for brightness, which is isolated.
+- One confirmation and one sudo password per step. Automatic checks run first, then short yes/no hands-on tests; a failing stage can be undone on the spot.
+- After a restart it reopens by itself, through herdr or KDE autostart.
+- It pairs the keyboard and offers the saved power settings.
 
-It is safe to re-run, for example after a kernel update. `--status` shows progress, and the log is `.local/setup/setup.log`. The step-by-step playbook below is what it automates, and is the fallback for an agent debugging a single step.
+It is safe to re-run: after a kernel update, or when new stages and improvements arrive in `stages/`. `--status` shows progress. The log is `.local/setup/setup.log`. The order and the stage file format are described in [the stage guide](ux8407aa-stages.md#the-guided-setup-normal-path). The step-by-step playbook below is what it automates, and is the fallback for an agent debugging a single step.
 
 ## Agent playbook
 
