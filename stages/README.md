@@ -19,7 +19,7 @@ The file is Bash, sourced by the scripts. Keys:
 | `FALLBACK` | no | For `live`: restart kind if the live activation's checks fail (default `reboot`) |
 | `ALONE` | no | `yes`: never share a restart with other stages (risky changes, clear attribution) |
 | `TEST_AFTER` | no | Stages that must work before this stage's hands-on tests make sense |
-| `TESTS` | yes | Yes/no questions asked after the automatic checks pass; "yes" means it works |
+| `TESTS` | yes | Yes/no questions asked after the automatic checks pass; "yes" means it works. Only for what needs the user's eyes or hands **and** is not certain from checks; `TESTS=()` when `checks` covers it |
 | `RESTART_NOTE` | no | One line shown on the restart screen when this stage is part of the restart |
 | `REVISION` | no | Bump when a change to this file should be re-applied on machines that already have it |
 
@@ -27,7 +27,7 @@ Optional functions, all run as the user (the setup holds a sudo ticket while app
 
 | Function | When |
 |---|---|
-| `checks` | Automatic checks after `duo status`: print `PASS`/`FAIL`/`WARN` lines, return the number of failures |
+| `checks` | Automatic checks after `duo status`: print `PASS`/`FAIL`/`WARN` lines, return the number of failures. Test behaviour, not just installed files: anything a script can exercise (switch a profile, read a sensor, query KWin) belongs here, restoring what it changed |
 | `before_apply LOGDIR` | Before applying; non-zero aborts (e.g. a wrong session type, backups) |
 | `activate_live` | After applying an `ACTIVATE=live` stage (e.g. restart a service) |
 | `after_tested` | Once the user confirmed the hands-on tests (e.g. follow-up steps) |

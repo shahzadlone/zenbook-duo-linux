@@ -3,9 +3,32 @@ TITLE="Power & battery"
 WHAT="Windows-like power limits and profiles, lower idle drain, low Wi-Fi latency on AC, health checks"
 MODULES="power-dtt power-profile-sync power-runtime-pm power-tpm-rng wifi-powersave-ac system-health"
 ACTIVATE=none
-TESTS=(
-	"Click the battery icon in the panel, switch the power mode to Power Save and back: does it switch?"
-	"Unplug the charger for 10 seconds, then plug it back in: does everything keep running normally?"
-)
+# Everything here is machine-checkable, so the checks below test it functionally and
+# there is nothing to ask. (Unplugging the charger is covered by the health check at
+# each login and by the power settings step.)
+TESTS=()
+
+# Functional test from power-profile-sync's README: Performance -> Power Save must stick
+# (no snap-back to Balanced) and drive the firmware to quiet/low-power; restores the
+# profile that was active.
+checks() {
+	local fail=0 orig p name prof epp
+	command -v powerprofilesctl >/dev/null || { echo "FAIL powerprofilesctl missing"; return 1; }
+	orig=$(powerprofilesctl get)
+	powerprofilesctl set performance && sleep 1
+	powerprofilesctl set power-saver && sleep 2
+	if [[ $(powerprofilesctl get) == power-saver ]]; then echo "PASS Power Save sticks (no snap-back to Balanced)"
+	else echo "FAIL Power Save snapped back to $(powerprofilesctl get)"; ((fail++)); fi
+	for p in /sys/class/platform-profile/*/; do
+		name=$(cat "$p/name" 2>/dev/null); prof=$(cat "$p/profile" 2>/dev/null)
+		if [[ $prof == quiet || $prof == low-power ]]; then echo "PASS firmware $name in $prof"
+		else echo "FAIL firmware $name in '$prof' under Power Save"; ((fail++)); fi
+	done
+	epp=$(cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null)
+	[[ $epp == power ]] && echo "PASS CPU energy preference: power" || { echo "WARN CPU energy preference: $epp"; }
+	powerprofilesctl set "$orig"; sleep 1
+	[[ $(powerprofilesctl get) == "$orig" ]] && echo "PASS restored profile $orig" || { echo "FAIL could not restore $orig"; ((fail++)); }
+	return "$fail"
+}
 
 after_tested() { setup_power_settings; }

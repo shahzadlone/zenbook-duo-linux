@@ -326,7 +326,12 @@ next_step() {
 	for s in "${stages[@]}"; do
 		classify "$s"
 		case $CLASS in
-		ready) echo "TEST $s"; echo "WHAT ${what[$s]}"; while IFS= read -r d; do [[ -n $d ]] && echo "ASK $d"; done <<<"${tests[$s]}"; return ;;
+		ready)
+			if [[ -z ${tests[$s]//[$'\n\t ']/} ]]; then   # nothing to ask: checks passed, so it is verified
+				put "tested_$s" yes; put "fp_$s" "$(stage_fingerprint "$s")"; logline "auto: $s verified by checks"
+				echo "VERIFIED $s (automatic checks passed; nothing to ask)"; continue
+			fi
+			echo "TEST $s"; echo "WHAT ${what[$s]}"; while IFS= read -r d; do [[ -n $d ]] && echo "ASK $d"; done <<<"${tests[$s]}"; return ;;
 		broken) echo "BROKEN $s"; stage_check "$s" 2>&1 | grep -E 'WARN|FAIL'; return ;;
 		esac
 	done

@@ -102,6 +102,8 @@ stage_check() {
 	[[ -n $ef ]] && echo "$ef"
 	fails=$((own + erc))
 	if ((napplied < n)); then STAGE_STATE=partial
+	elif ((pending)) && [[ ${activate[$s]} == relogin || ${activate[$s]} == reboot || ${activate[$s]} == poweroff ]]; then
+		echo "   (applied after the current boot or login; becomes active with it)"; STAGE_STATE=pending
 	elif ((fails && pending)); then echo "   (applied after the current boot or login: not active yet)"; STAGE_STATE=pending
 	elif ((fails)); then STAGE_STATE=fail
 	else STAGE_STATE=ok; fi
