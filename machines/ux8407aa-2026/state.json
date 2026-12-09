@@ -217,10 +217,10 @@
   "untested_features": [
     "cold power-on dock/undock matrix",
     "pen mapping",
-    "headset and microphone clarity",
+    "analog headset jack (USB-C Bose playback passed; USB microphone clarity not confirmed)",
     "long-duration battery standby drain and repeated resume",
     "battery/power profiles",
-    "webcam/IR",
+    "camera image quality and IR face authentication (RGB/IR streaming verified)",
     "kernel-update/DKMS recovery"
   ],
   "evidence": [
