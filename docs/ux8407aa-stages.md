@@ -2,6 +2,8 @@
 
 `scripts/duo-stage.sh` applies the reviewed Burakgon modules in **stages**. Each stage groups the modules behind one user-visible feature. Stages run in order. The user runs one stage at a time, then reboots or logs out and back in, then verifies. The agent runs everything else, read-only.
 
+**Normally just run `bash scripts/duo-setup.sh`.** It drives all of this in one terminal: stages in order, sudo prompts, reboot/relogin with automatic resume, hands-on tests, keyboard pairing and the power profile. The commands below are the underlying steps.
+
 ```
 bash scripts/duo-stage.sh list            # stages and what is applied
 bash scripts/duo-stage.sh verify          # read-only; ends with one NEXT: line

@@ -14,6 +14,23 @@ Other models need a new machine profile first; see [Adapting to another ASUS lap
 | Keyboard works docked but not detached | Detached, it uses Bluetooth, and it was never paired | `scripts/pair-duo-keyboard.sh` |
 | Keyboard backlight or Fn keys do nothing | Duo IDs `0b05:1cd7` (USB) and `0b05:1cd8` (Bluetooth) are missing from mainline `hid-asus` | `keyboard-hid-asus` DKMS |
 
+## One command (recommended)
+
+The user, in Konsole, with the keyboard docked:
+
+```
+bash scripts/duo-setup.sh
+```
+
+It does everything below, plus all remaining stages, in order and in that one terminal:
+- asks before each step and prompts for sudo;
+- reboots or logs out when needed, and reopens itself after login (KDE autostart entry `zenbook-duo-setup-resume.desktop`, removed when finished);
+- asks yes/no hands-on tests and offers to undo a stage that fails;
+- pairs the keyboard;
+- offers the saved power profile.
+
+It is safe to re-run, for example after a kernel update. `--status` shows progress, and the log is `.local/setup/setup.log`. The step-by-step playbook below is what it automates, and is the fallback for an agent debugging a single step.
+
 ## Agent playbook
 
 The agent normally has no sudo. Everything except step 2 runs from agent tool calls.

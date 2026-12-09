@@ -45,14 +45,18 @@ If a live user has not authorized risky hardware work, explain the concrete prop
 
 ## New-system fast path
 
-For a UX8407AA with dead or crashing touch, or a keyboard that does not work detached, follow the agent playbook in [docs/new-system-quickstart.md](docs/new-system-quickstart.md):
-1. Run the verifier (read-only); it ends with a `NEXT:` line.
-2. The user runs the apply script once (sudo) and reboots.
-3. Verify again.
-4. Pair. The agent starts the pairing script in the background. The user only detaches the keyboard and presses F11, and no code is needed.
-5. Record the results.
+For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup.sh` in Konsole, keyboard docked. It:
+- applies every stage in order (touch/keyboard, dock/undock bottom screen, rotation, brightness, touchpad, power), prompting for sudo in that terminal;
+- reboots or logs out when needed and reopens itself after login to continue;
+- asks the hands-on tests and offers undo on a failure;
+- pairs the Bluetooth keyboard;
+- finally offers the saved power profile.
 
-After that, bring the remaining features up stage by stage with `scripts/duo-stage.sh` (see [docs/ux8407aa-stages.md](docs/ux8407aa-stages.md)): dock/undock bottom screen, rotation, brightness, touchpad, power. `bash scripts/duo-stage.sh verify` always ends with the single next step.
+The agent's part:
+- Before: read-only `bash scripts/duo-stage.sh verify` and `bash scripts/duo-setup.sh --status`.
+- After: read `.local/setup/setup.log` and `.local/trials/*-stage-*/`, then record the results.
+
+Details: [docs/new-system-quickstart.md](docs/new-system-quickstart.md) and [docs/ux8407aa-stages.md](docs/ux8407aa-stages.md).
 
 The raydium Oops is a wrong-driver bug that recurs; do not treat it as a glitch. The agent normally has no sudo, so package root steps as scripts, and have scripts write logs under `.local/` because the user may not be able to paste output into chat.
 

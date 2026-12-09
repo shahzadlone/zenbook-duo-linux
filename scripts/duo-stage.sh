@@ -97,44 +97,53 @@ extra_checks() {
 	return "$f"
 }
 
+# stage_check STAGE: print the stage's checks; set STAGE_STATE to one of
+#   none (nothing applied), partial, pending (own status fails, applied after this
+#   boot/login: activation needed), ok, fail
+stage_check() {
+	local s=$1 m out fails own napplied=0 pending=0 n=0 ref ef erc
+	for m in ${mods[$s]}; do
+		n=$((n + 1)); is_applied "$m" || continue
+		napplied=$((napplied + 1))
+		[[ ${after[$s]} == relogin ]] && ref=$(session_epoch) || ref=$(boot_epoch)
+		[[ ${after[$s]} != none ]] && (( $(applied_epoch "$m") > ref )) && pending=1
+	done
+	echo "== stage $s ($napplied/$n applied): ${what[$s]}"
+	if ((napplied == 0)); then echo "   not applied"; STAGE_STATE=none; return; fi
+	# shellcheck disable=SC2086
+	out=$("$tool" status ${mods[$s]} 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
+	own=$(grep -c '^  ! ' <<<"$out")
+	grep -E '^  (✓|!) ' <<<"$out" | sed 's/^  ✓ /   ok    /; s/^  ! /   WARN  /'
+	ef=$(extra_checks "$s" | sed 's/^/   /'; exit "${PIPESTATUS[0]}"); erc=$?
+	[[ -n $ef ]] && echo "$ef"
+	fails=$((own + erc))
+	if ((napplied < n)); then STAGE_STATE=partial
+	elif ((own && pending)); then echo "   (applied after the current boot or login: ${after[$s]} pending)"; STAGE_STATE=pending
+	elif ((fails)); then STAGE_STATE=fail
+	else STAGE_STATE=ok; fi
+}
+
 cmd_verify() {
-	local only=${1:-} s m out fails=0 total_fail=0 next=""
+	local only=${1:-} s next="" bad=0
 	[[ $(board) == UX8407AA ]] || die "board is '$(board)'; these stages are for UX8407AA (see docs/new-system-quickstart.md)"
 	[[ -x $tool ]] || bash "$repo_root/scripts/setup-burakgon-fixed.sh" >/dev/null
 	echo "board UX8407AA, kernel $(uname -r)"
 	for s in "${stages[@]}"; do
 		[[ -n $only && $s != "$only" ]] && continue
-		local napplied=0 pending=0 n=0 ref
-		for m in ${mods[$s]}; do
-			n=$((n + 1)); is_applied "$m" || continue
-			napplied=$((napplied + 1))
-			[[ ${after[$s]} == relogin ]] && ref=$(session_epoch) || ref=$(boot_epoch)
-			[[ ${after[$s]} != none ]] && (( $(applied_epoch "$m") > ref )) && pending=1
-		done
-		echo "== stage $s ($napplied/$n applied): ${what[$s]}"
-		if ((napplied == 0)); then
-			echo "   not applied"
-			[[ -z $next ]] && next="apply stage '$s': bash scripts/duo-stage.sh apply $s"
-			continue
-		fi
-		out=$("$tool" status ${mods[$s]} 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
-		fails=$(grep -c '^  ! ' <<<"$out"); local own=$fails
-		grep -E '^  (✓|!) ' <<<"$out" | sed 's/^  ✓ /   ok    /; s/^  ! /   WARN  /'
-		local ef; ef=$(extra_checks "$s" | sed 's/^/   /'; exit "${PIPESTATUS[0]}"); local erc=$?
-		[[ -n $ef ]] && echo "$ef"
-		fails=$((fails + erc)); total_fail=$((total_fail + fails))
-		if ((own && pending)) && [[ -z $next ]]; then
-			# applied since this boot/session: the failures are most likely just not active yet
-			echo "   (applied after the current boot or login: ${after[$s]} pending)"
-			next="${after[$s]} to activate stage '$s', then: bash scripts/duo-stage.sh verify $s"
-		fi
-		if ((fails)) && [[ -z $next ]]; then next="fix stage '$s' (see WARN/FAIL above), or undo it: bash scripts/duo-stage.sh undo $s"; fi
-		((napplied < n)) && [[ -z $next ]] && next="stage '$s' is partly applied: bash scripts/duo-stage.sh apply $s"
+		stage_check "$s"
+		[[ $STAGE_STATE == ok ]] || bad=1
+		[[ -n $next ]] && continue
+		case $STAGE_STATE in
+		none) next="apply stage '$s': bash scripts/duo-stage.sh apply $s" ;;
+		partial) next="stage '$s' is partly applied: bash scripts/duo-stage.sh apply $s" ;;
+		pending) next="${after[$s]} to activate stage '$s', then: bash scripts/duo-stage.sh verify $s" ;;
+		fail) next="fix stage '$s' (see WARN/FAIL above), or undo it: bash scripts/duo-stage.sh undo $s" ;;
+		esac
 	done
 	echo
 	[[ -z $next && -z $only ]] && next="all stages pass. Optional final step: python3 scripts/power-config.py check (then apply) to match the saved power settings"
 	echo "NEXT: ${next:-all checked stages pass. Test by hand (see docs/ux8407aa-stages.md for the manual checks of each stage).}"
-	((total_fail == 0))
+	((bad == 0))
 }
 
 cmd_apply() {
@@ -192,6 +201,7 @@ cmd_undo() {
 	echo "NEXT: ${after[$s]/none/nothing further}; log: $log"
 }
 
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
 case ${1:-list} in
 list) cmd_list ;;
 verify) cmd_verify "${2:-}" ;;

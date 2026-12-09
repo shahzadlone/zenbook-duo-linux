@@ -2,6 +2,10 @@
 
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
+## 2026-12-09 (latest): one-command setup
+
+The user chose to run root steps themselves, but through one guided command: `bash scripts/duo-setup.sh` (resumes itself after reboots). Next: the user runs it with the keyboard docked. The agent then reads `.local/setup/setup.log`, checks the dock stage and DUO-013, and records the results.
+
 ## 2026-12-09 (later): staged rollout of all features
 
 - The user wants every Windows feature working. Stages and status: `bash scripts/duo-stage.sh list` / `verify`; guide in [ux8407aa-stages.md](ux8407aa-stages.md).
