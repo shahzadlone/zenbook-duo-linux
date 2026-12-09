@@ -24,9 +24,9 @@ id=$(date -u +%Y%m%dT%H%M%SZ)
 # which keyboard to type the password on
 if [[ -z ${AGENT_SUDO_KEYBOARD:-} ]]; then
 	if grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; then
-		AGENT_SUDO_KEYBOARD="the Zenbook keyboard (docked). If it does not type, use another keyboard"
+		AGENT_SUDO_KEYBOARD="the docked Zenbook keyboard, or your external keyboard (reconnect it if it is off)"
 	else
-		AGENT_SUDO_KEYBOARD="another keyboard if you have one (the Zenbook keyboard is lifted; dock it to type on it)"
+		AGENT_SUDO_KEYBOARD="your external keyboard (reconnect it if it is off), or dock the Zenbook keyboard first"
 	fi
 fi
 if [[ -z ${AGENT_SUDO_NOASK:-} ]]; then
