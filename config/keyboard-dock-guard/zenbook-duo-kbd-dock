@@ -6,7 +6,8 @@
 # reachable can send its keys nowhere over USB (0 key events; USB touchpad works).
 # Disconnecting BT after the dock does not help; blocking BT *before the dock* does.
 # So on dock: block the keyboard's BT, then re-enumerate the USB device (a software
-# re-dock) so the keyboard chooses USB again. On undock: unblock, so it can use BT.
+# re-dock) so the keyboard chooses USB again. On undock: unblock and reconnect, only
+# when detached Bluetooth use is enabled (see undock below).
 log() { echo "zenbook-duo-kbd-dock: $*"; }
 kbd_macs() {
 	bluetoothctl devices 2>/dev/null | awk '{print $2}' | while read -r m; do
@@ -33,7 +34,24 @@ dock)
 		log "docked: Bluetooth already blocked; nothing else to do"
 	fi ;;
 undock)
+	# Detached Bluetooth use is opt-in (DUO-013): if the keyboard connects over BT while
+	# lifted, docking it later can leave its keys stuck on BT (0 USB key events), and
+	# blocking BT after that does not recover it; only a physical re-dock while blocked
+	# does. Until the BT link is stable, BT stays blocked unless this file exists:
+	[[ -e /etc/zenbook-duo-linux/kbd-bluetooth-detached ]] || { log "undocked: Bluetooth stays blocked (detached BT not enabled, DUO-013)"; exit 0; }
 	sleep 1
 	[[ -n $(usbdev) ]] && { log "undock event but the keyboard is on USB (re-enumeration); keep blocked"; exit 0; }
-	for m in $macs; do bluetoothctl unblock "$m" >/dev/null 2>&1 && log "undocked: unblocked Bluetooth $m"; done ;;
+	for m in $macs; do bluetoothctl unblock "$m" >/dev/null 2>&1 && log "undocked: unblocked Bluetooth $m"; done
+	# After a block, bluetoothd does not reconnect the keyboard by itself (observed
+	# 2026-12-09: no reconnection in 80 s). Connect actively for up to 40 s; the
+	# keyboard advertises when it is awake (a key press wakes it).
+	for i in $(seq 1 20); do
+		[[ -n $(usbdev) ]] && { log "docked again; stop connecting"; exit 0; }
+		for m in $macs; do
+			bluetoothctl info "$m" | grep -q 'Connected: yes' && { log "undocked: Bluetooth $m connected (try $i)"; exit 0; }
+			timeout 5 bluetoothctl connect "$m" >/dev/null 2>&1
+		done
+		sleep 2
+	done
+	log "undocked: keyboard did not connect over Bluetooth in 40 s" ;;
 esac

@@ -69,7 +69,13 @@ Hands-on test rules:
 - Test automatically whatever a script can test; ask only what needs eyes or hands.
 - After a keyboard moves between Bluetooth and USB, or a touch controller is reset, KDE can keep a key or touch "held". Advise pressing and releasing Ctrl, Alt, Shift and Fn before suspecting a driver.
 
-Any other root diagnostic goes through `agent-sudo.sh` as well. Give the bash tool a long timeout, because the user may need time.
+Any other root diagnostic goes through `agent-sudo.sh` as well.
+
+**Password prompts:** never open one by surprise.
+- Say in chat what it is for, and that a password is coming.
+- `agent-sudo.sh` then asks by clickable notification before opening and names the keyboard to type on (the docked Zenbook keyboard, or another keyboard when it is lifted or broken).
+- Keyboard experiments must not start while the user may need that keyboard for the password.
+- A test that can break the docked keyboard needs a no-typing recovery ready first: notify, then the user lifts and re-docks while the agent holds BT blocked. Give the bash tool a long timeout, because the user may need time.
 
 Features and future patches are data: add or edit a stage file ([stages/README.md](stages/README.md)); a re-run offers new and updated stages.
 

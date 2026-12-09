@@ -7,6 +7,11 @@
 #
 # In herdr (hc + herdr-app, HC_TERMINAL_ID set): splits a pane below the agent's pane.
 # Otherwise: opens a Konsole window. The command runs from the repository root.
+# Before anything opens, the user is asked (clickable notification, no keyboard
+# needed, time-limited) whether to open the password prompt now, and told which keyboard
+# to type on. Not confirmed -> nothing opens, exit 4.
+#   AGENT_SUDO_KEYBOARD="..."   override the keyboard hint
+#   AGENT_SUDO_NOASK=1          skip the question (only when the user just agreed in chat)
 # Exit code: the command's. Transcript: .local/agent-sudo/<UTC>.txt
 set -uo pipefail
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -15,6 +20,21 @@ desc=$1; shift
 dir=$repo_root/.local/agent-sudo
 mkdir -p "$dir"
 id=$(date -u +%Y%m%dT%H%M%SZ)
+
+# which keyboard to type the password on
+if [[ -z ${AGENT_SUDO_KEYBOARD:-} ]]; then
+	if grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; then
+		AGENT_SUDO_KEYBOARD="the Zenbook keyboard (docked). If it does not type, use another keyboard"
+	else
+		AGENT_SUDO_KEYBOARD="another keyboard if you have one (the Zenbook keyboard is lifted; dock it to type on it)"
+	fi
+fi
+if [[ -z ${AGENT_SUDO_NOASK:-} ]]; then
+	a=$(bash "$repo_root/scripts/duo-ask.sh" "The agent needs your password for: $desc
+Type it on $AGENT_SUDO_KEYBOARD.
+Open the password prompt now?" 180)
+	[[ $a == yes ]] || { echo "user did not confirm the password prompt ($a); nothing opened"; exit 4; }
+fi
 out=$dir/$id.txt rcf=$dir/$id.rc
 cmd=$(printf '%q ' "$@")
 
@@ -23,7 +43,8 @@ inner=$(cat <<EOF
 cd $(printf '%q' "$repo_root")
 B=\$'\e[1m' C=\$'\e[38;5;117m' G=\$'\e[38;5;114m' R=\$'\e[38;5;203m' D=\$'\e[2m' N=\$'\e[0m'
 printf '\n  %s◆ The agent needs your help%s\n  %s\n\n' "\$C\$B" "\$N" "$(printf '%s' "$desc" | sed "s/'/'\\\\''/g")"
-printf '  %sType your password when sudo asks (it is not shown and not seen by the agent).%s\n\n' "\$D" "\$N"
+printf '  %sType your password when sudo asks (it is not shown and not seen by the agent).%s\n' "\$D" "\$N"
+printf '  Type on: %s\n  Cannot type? Close this pane; nothing happens without the password.\n\n' "$(printf '%s' "$AGENT_SUDO_KEYBOARD" | sed "s/'/'\\\\''/g")"
 script -qefc $(printf '%q' "$cmd") $(printf '%q' "$out")
 rc=\$?
 echo \$rc > $(printf '%q' "$rcf")
