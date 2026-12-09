@@ -56,7 +56,8 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
 2. Act on the result:
    - `TEST S`: ask the `ASK` lines in chat, then `--mark S yes|failed "what happened"`.
    - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (opens a herdr pane below the agent, or a Konsole window; the password goes straight to sudo), then tell the user about the restart.
-   - `PAIR`: run the pairing script in the background and guide the user.
+   - `GUARD`: install the keyboard dock guard via agent-sudo (before pairing, DUO-013).
+   - `PAIR`: run the pairing script with `--name "zenbook duo keyboard"`, guide the user, then test typing detached and after re-docking (kdialog input box with a time limit; Cancel by touchpad).
    - `POWER-SETTINGS`: `python3 scripts/power-config.py show/apply`, then `--mark power-settings`.
    - `RESTART`: ask the user to restart. pi comes back in herdr by itself.
 3. Repeat until `DONE`.

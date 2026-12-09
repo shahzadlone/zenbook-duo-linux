@@ -9,9 +9,9 @@ ACTIVATE=reboot          # replaces the touch driver binding at boot
 # panel and handles rotation, KWin may send top touches to the wrong place (journal
 # 2026-12-09), so a hands-on touch test here only measures the missing mapping.
 # Answered by clicking (notification buttons) as well, so a dead keyboard never blocks.
+# Detached typing is tested in the pairing step, after the dock guard (DUO-013).
 TESTS=(
 	"Press the keyboard backlight key: does the backlight change?"
-	"Lift the keyboard off and wait 10 s, then type a few letters into any text field: do they appear? Put it back afterwards."
 )
 
 checks() {

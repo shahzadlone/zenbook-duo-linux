@@ -19,7 +19,7 @@ import argparse, os, re, subprocess, sys, threading, time
 from datetime import datetime, timezone
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--name", default=r"zenbook|duo|asus.*key|keyboard", help="device name regex")
+ap.add_argument("--name", default=r"zenbook duo keyboard", help="device name regex (keep it specific: a broad pattern can catch another paired keyboard)")
 ap.add_argument("--timeout", type=int, default=300)
 ap.add_argument("--secure", action="store_true",
 	help="passkey pairing only (authenticated link); use if the keyboard shows up as 0000:0000")
@@ -139,11 +139,12 @@ if ok and "Paired: yes" in btctl("info", mac):
 		time.sleep(0.5)
 	log.write(f"bluetooth HID devices: {ids}\n")
 	if any(":0B05:1CD8." in i for i in ids):
-		say("Keyboard paired and connected with its ASUS ID: typing, backlight and Fn keys should work detached.", popup=True)
+		say("Keyboard paired and connected with its ASUS ID (asus driver over Bluetooth). Test typing detached.\n"
+			"Note DUO-013: with the ASUS ID, the link was seen to be rebuilt every ~30 s (keys lost).")
 	else:
-		say("Keyboard paired and connected; typing works detached. Its ASUS ID was not read (device 0000:0000),\n"
-			"so backlight/Fn keys may not work over Bluetooth. To try fixing: re-pair with\n"
-			"  bash scripts/undo-ux8407aa-input-fixes.sh --bluetooth-only && bash scripts/pair-duo-keyboard.sh --secure", popup=True)
+		say("Keyboard paired and connected (generic driver: no ASUS ID, device 0000:0000). Test typing detached.\n"
+			"Backlight/Fn keys over Bluetooth need the ASUS ID; on 2026-12-09 that state had an unstable link\n"
+			"(DUO-013), while this one was stable, so it is left like this.")
 	sys.exit(0)
 say("Pairing did not finish. Run again and press the pairing key on the detached keyboard.", popup=True)
 sys.exit(1)

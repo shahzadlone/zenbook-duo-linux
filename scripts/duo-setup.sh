@@ -208,16 +208,26 @@ trap 'sudo_stop' EXIT
 trap 'echo; note "Stopped. Run  bash scripts/duo-setup.sh  to continue where you left off."; exit 130' INT
 
 # ---- steps used by stage hooks (stages/*.stage after_tested) -----------------------------
+# Pairing comes after the dock guard (DUO-013): once paired, the keyboard can keep sending
+# its keys over a stale Bluetooth link after docking, and then types nothing over USB.
+# The guard drops that link whenever the keyboard docks.
+guard_ok() { bash "$here/kbd-dock-guard.sh" status >/dev/null 2>&1; }
 setup_pair_keyboard() {
+	if ! guard_ok; then
+		rule "Keyboard dock guard"
+		say "First a safeguard: when the keyboard is docked, its Bluetooth link is dropped, so docked typing always works."
+		sudo bash "$here/kbd-dock-guard.sh" install >>"$log" 2>&1 && ok "Dock guard installed" || { warn "Could not install the dock guard; pairing skipped (noted for the agent)"; return 0; }
+	fi
 	bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard' && return 0
 	rule "Bluetooth keyboard"
 	say "So the keyboard also works when it is lifted off the laptop."
 	ask "Pair it now? (about a minute)" y || return 0
 	say "Take the keyboard ${B}off${N} the laptop and press ${B}F11${N} once."
 	note "Nothing needs to be typed. If a 6-digit code pops up, type it on the keyboard and press Enter."
-	python3 "$here/auto-pair-duo-keyboard.py" 2>&1 | tee -a "$log" | sed "s/^/    $D/; s/\$/$N/"
-	ask "With the keyboard off the laptop: does it type?" y && ok "Keyboard paired" || warn "Pairing problem noted for the agent"
-	note "You can put the keyboard back on."
+	python3 "$here/auto-pair-duo-keyboard.py" --name "zenbook duo keyboard" --timeout 240 2>&1 | tee -a "$log" | sed "s/^/    $D/; s/\$/$N/"
+	test_ask "Keyboard still OFF the laptop: type a few letters in any text field. Do they appear?"
+	say "Now put the keyboard ${B}back on${N} the laptop and wait 5 seconds."
+	test_ask "Keyboard docked: do letters typed on it appear? (Answer by clicking if not.)"
 }
 setup_power_settings() {
 	[[ $(get power_profile_done) == yes ]] && return 0
@@ -365,6 +375,7 @@ next_step() {
 		broken) echo "BROKEN $s"; stage_check "$s" 2>&1 | grep -E 'WARN|FAIL'; return ;;
 		esac
 	done
+	if [[ $(get tested_input) == yes ]] && ! guard_ok; then echo "GUARD (sudo: bash scripts/kbd-dock-guard.sh install; before pairing, DUO-013)"; return; fi
 	if [[ $(get tested_input) == yes ]] && ! bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard'; then echo "PAIR"; return; fi
 	if [[ $(get tested_power) == yes && $(get power_profile_done) != yes ]] && ! python3 "$here/power-config.py" check "$power_profile" >/dev/null 2>&1; then
 		echo "POWER-SETTINGS $power_profile"; return

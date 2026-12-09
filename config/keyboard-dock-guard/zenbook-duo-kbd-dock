@@ -1,0 +1,26 @@
+#!/bin/bash
+# Zenbook Duo keyboard dock guard (zenbook-duo-linux, DUO-013).
+# Runs when the keyboard appears on USB (docked, 0b05:1cd7). If its Bluetooth link
+# (0b05:1cd8) is still connected, disconnect it: otherwise the keyboard can keep
+# sending its keys over a stale Bluetooth link and they never arrive over USB
+# (observed 2026-12-09: 0 key events on USB while the USB touchpad worked).
+# Retries for 15 s, because the Bluetooth side can (re)connect just after the dock.
+log() { echo "zenbook-duo-kbd-dock: $*"; }
+docked() { grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; }
+kbd_macs() {
+	bluetoothctl devices 2>/dev/null | awk '{print $2}' | while read -r m; do
+		bluetoothctl info "$m" 2>/dev/null | grep -qi 'Modalias: usb:v0B05p1CD8' && echo "$m"
+	done
+}
+macs=$(kbd_macs)
+[[ -n $macs ]] || { log "no paired Duo keyboard over Bluetooth; nothing to do"; exit 0; }
+for i in $(seq 1 15); do
+	docked || { log "keyboard no longer docked; stop"; exit 0; }
+	for m in $macs; do
+		if bluetoothctl info "$m" 2>/dev/null | grep -q 'Connected: yes'; then
+			bluetoothctl disconnect "$m" >/dev/null 2>&1 && log "docked: disconnected Bluetooth link $m (try $i)"
+		fi
+	done
+	sleep 1
+done
+log "docked: Bluetooth link checked for 15 s"

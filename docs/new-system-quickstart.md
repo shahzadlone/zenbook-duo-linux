@@ -30,6 +30,13 @@ It does everything below, plus all remaining stages, in one terminal:
 
 It is safe to re-run: after a kernel update, or when new stages and improvements arrive in `stages/`. `--status` shows progress. The log is `.local/setup/setup.log`. The order and the stage file format are described in [the stage guide](ux8407aa-stages.md#the-guided-setup-normal-path). The step-by-step playbook below is what it automates, and is the fallback for an agent debugging a single step.
 
+## Keyboard over Bluetooth: dock guard first
+
+Once the Duo keyboard is paired, it can keep sending its keys over a stale Bluetooth link after docking. The laptop then gets no keys over USB, while the keyboard's touchpad still works (DUO-013).
+- Install the dock guard **before pairing**: `sudo bash scripts/kbd-dock-guard.sh install`. The setup does this by itself. It drops the keyboard's Bluetooth link whenever it docks.
+- If docked keys are dead anyway: `bluetoothctl block <keyboard MAC>`, then lift and re-dock. Undo with `bluetoothctl unblock`.
+- Every keyboard test can be answered by clicking, and times out, so a spare keyboard is never needed.
+
 ## Agent-guided (recommended when an agent is available)
 
 The user just talks to the agent. The agent follows `bash scripts/duo-setup.sh --next`, which uses the same plan as the interactive setup.

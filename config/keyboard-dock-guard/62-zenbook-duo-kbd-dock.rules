@@ -1,0 +1,2 @@
+# Zenbook Duo keyboard docked (USB 0b05:1cd7): drop its Bluetooth link (zenbook-duo-linux, DUO-013)
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0b05", ATTR{idProduct}=="1cd7", TAG+="systemd", ENV{SYSTEMD_WANTS}+="zenbook-duo-kbd-dock.service"
