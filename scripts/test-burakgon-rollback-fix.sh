@@ -121,5 +121,20 @@ duo_install_file "$work/s9.src" "$work/s9.dest" >/dev/null 2>&1
 backup_count=$(find "$DUO_STATE_DIR" -path '*/backup/*' -type f | wc -l)
 check '9 backup created exactly once across reapplies' test "$backup_count" -eq 1
 
+# 10 re-apply hygiene (seen on the laptop 2026-12-09): module-created file, apply
+# run twice as separate processes, then revert. Keep one manifest record, no
+# backup of the module's own copy, and revert still removes the file.
+scenario reapply-separate-runs
+write_file "$work/s10.src" 'module\n'
+for _ in 1 2; do
+    (source "$source_tree/lib/common.sh"; source "$source_tree/lib/actions.sh"; MOD_ID="test-reapply-separate-runs"
+     duo_install_file "$work/s10.src" "$work/s10.dest" >/dev/null 2>&1)
+done
+records=$(awk -F'\t' -v d="$work/s10.dest" '$2 == d' "$DUO_STATE_DIR/modules/test-reapply-separate-runs/manifest" | wc -l)
+check '10a one manifest record after two applies' test "$records" -eq 1
+check '10b module copy not backed up' file_absent "$DUO_STATE_DIR/modules/test-reapply-separate-runs/backup$work/s10.dest"
+duo_revert_manifest >/dev/null 2>&1
+check '10c module-created file removed after two applies + revert' file_absent "$work/s10.dest"
+
 printf '\ntest-burakgon-rollback-fix: %d passed, %d failed (source: %s)\n' "$pass" "$fail" "$source_tree"
 ((fail == 0))

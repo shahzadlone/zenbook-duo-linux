@@ -2,6 +2,11 @@
 
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
+## 2026-12-09 update: input fixes validated; clean retry requested
+
+- Touch (DUO-010) and detached keyboard (DUO-011) are validated on 7.3.8-1-cachyos. One issue remains open: DUO-013, the Bluetooth PnP ID 0000:0000.
+- The user asked to undo everything and repeat the flow by following [the quickstart](new-system-quickstart.md) exactly. Undo: `bash scripts/undo-ux8407aa-input-fixes.sh`, then reboot. On the retry, pair with `--secure` to test the DUO-013 hypothesis.
+
 ## 2026-12-03 update: input fixes ready, user run pending
 
 - Rebooted into **7.3.6-3-cachyos** (LTS 6.18.65-1). The raydium Oops **recurred** 39 minutes after boot (07:35:44), so DUO-010 is the wrong driver (`raydium_i2c_ts` on the HID-over-I2C RAYD0001) and not a glitch. The detached keyboard is still unpaired (DUO-011).

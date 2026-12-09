@@ -1,5 +1,5 @@
 {
-  "updated_date": "2026-12-03",
+  "updated_date": "2026-12-09",
   "timezone": "America/Toronto",
   "machine_id": "ux8407aa-2026",
   "model": "ASUS Zenbook Duo UX8407AA",
@@ -8,8 +8,8 @@
   "desktop_version": null,
   "session_type": "wayland",
   "shell_observed": "fish",
-  "running_kernel": "7.3.6-3-cachyos",
-  "kernel_note": "System updated from 7.3.1 (log evidence date) to 7.3.3 by user between 2026-11-03 and 2026-11-20; running since boot 0 (2026-11-20 20:19 EST). No DMC freeze recurrence observed through 2026-11-22. Rebooted into 7.3.6-3-cachyos on 2026-12-03 06:56 (LTS 6.18.65-1, headers 7.3.6-3 installed).",
+  "running_kernel": "7.3.8-1-cachyos",
+  "kernel_note": "System updated from 7.3.1 (log evidence date) to 7.3.3 by user between 2026-11-03 and 2026-11-20; running since boot 0 (2026-11-20 20:19 EST). No DMC freeze recurrence observed through 2026-11-22. Rebooted into 7.3.6-3-cachyos on 2026-12-03 06:56 (LTS 6.18.65-1, headers 7.3.6-3 installed). Updated to 7.3.8-1-cachyos by 2026-12-09 (LTS 6.18.67-1); DKMS rebuilt hid-asus automatically.",
   "live_kernel": "7.1.6-1-cachyos",
   "bios_observed": {
     "version": "UX8407AA.305",
@@ -20,7 +20,10 @@
   "desktop_status": "logged_in_after_cold_recovery",
   "stability_status": "not_qualified",
   "approach": "selected_burakgon_modules_after_review_with_local_lib_fix",
-  "applied_burakgon_modules": [],
+  "applied_burakgon_modules": [
+    "touchscreen-hid",
+    "keyboard-hid-asus"
+  ],
   "module_ledger": {
     "audio-cs35l56-ot25": {
       "state": "not_applied",
@@ -55,8 +58,8 @@
       "planned_handling": "Conditional graphics candidate"
     },
     "keyboard-hid-asus": {
-      "state": "proposed_script_ready",
-      "planned_handling": "DKMS zenbook-duo-hid-asus 1.6 (USB 0x1cd7 + BT 0x1cd8). Agent test build of src/7.3 against 7.3.6-3-cachyos headers with LLVM=1 succeeded 2026-12-03 (aliases and vermagic correct); build removed. Applied together with touchscreen-hid by the same script."
+      "state": "validated_usb",
+      "planned_handling": "DKMS zenbook-duo-hid-asus 1.6 built for 7.3.6-3 then 7.3.8-1 (skips 6.18 LTS by design); docked: 5 interfaces on asus, kbd_backlight present. Bluetooth binding blocked by DUO-013 (0000:0000 PnP ID)."
     },
     "power-dtt": {
       "state": "not_applied",
@@ -103,8 +106,8 @@
       "planned_handling": "Input candidate after baseline"
     },
     "touchscreen-hid": {
-      "state": "proposed_script_ready",
-      "planned_handling": "Fix for DUO-010: blacklist raydium_i2c_ts so i2c_hid_acpi+hid-multitouch bind RAYD0001; udev LIBINPUT_CALIBRATION_MATRIX -1 0 1 0 -1 1. Apply with scripts/apply-ux8407aa-input-fixes.sh, reboot, verify with scripts/verify-ux8407aa-input-fixes.sh."
+      "state": "validated",
+      "planned_handling": "Applied 2026-12-03 (and re-applied 2026-12-09) by scripts/apply-ux8407aa-input-fixes.sh; verifier 2026-12-09 on 7.3.8: RAYD0001 on i2c_hid_acpi, 3 calibrated nodes, no Oops."
     },
     "wifi-powersave-ac": {
       "state": "not_applied",
@@ -139,11 +142,13 @@
     "observed": "2026-11-22 kscreen-doctor: eDP-1 enabled 2880x1800@144 scale 2 rotation 4 (180 deg) geometry 0,0; eDP-2 connected but disabled, 2880x1800@144 available, geometry 1800,0; brightness control supported on both; user intent for rotation and eDP-2 state not yet confirmed"
   },
   "keyboard_detach": {
-    "state": "bluetooth_unpaired",
+    "state": "paired_validated",
     "diagnosis": "2026-11-22: keyboard works docked via internal USB (usb 3-6, 0b05:1cd7); bluetoothctl devices empty (never paired); hci0 up, rfkill clear. Detached keyboard switches to Bluetooth and has no pairing. Upstream procedure: detach, enter pairing mode with the Bluetooth key (F11), bluetoothctl scan le / pair / trust, passkey typed on the keyboard; keyboard gets a new address each pairing-mode entry.",
-    "user_pairing_pending": true,
+    "user_pairing_pending": false,
     "user_report_2026_12_03": "still dead detached after reboot (expected: pairing not done yet)",
-    "fix": "scripts/pair-duo-keyboard.sh (after touch works, or with a USB input device available); keyboard-hid-asus adds backlight/Fn over both links"
+    "fix": "scripts/pair-duo-keyboard.sh (after touch works, or with a USB input device available); keyboard-hid-asus adds backlight/Fn over both links",
+    "pairing_2026_12_09": "Just Works pairing via bluetoothctl --agent NoInputNoOutput succeeded (EF:46:46:DB:01:90, paired+bonded+trusted+connected); user confirmed typing detached. Earlier passkey attempts timed out (passkey not typed).",
+    "open": "DUO-013: BLE HID device 0005:0000:0000 (bluetoothd: Error reading PNP_ID value) so hid-asus does not bind over Bluetooth; test passkey pairing (--secure)"
   },
   "panel_orientation": {
     "state": "expected_hardware_geometry",
@@ -151,7 +156,7 @@
     "console_side_effect": "early boot splash/TTY text appears upside down on eDP-1 until userspace rotation applies; no kernel panel_orientation quirk for this model"
   },
   "raydium_touchscreen_crash": {
-    "state": "root_cause_identified_fix_ready",
+    "state": "resolved_validated",
     "event": "2026-11-21 20:13:51 EST kernel 7.3.3-1-cachyos: Oops general protection fault / NULL deref in raydium_i2c_irq+0x138 [raydium_i2c_ts] on irq/108-RAYD000; IRQ thread died; irq 108 nobody cared; IRQ #108 disabled",
     "affected_device": "i2c-RAYD0001:00 touchscreen (input13, pci 00:19.0 designware.2); RAYD0002 touch/stylus is a separate device",
     "user_report": "2026-11-22: user confirms touch does not work; consistent with disabled IRQ #108 since the crash; 2026-12-03 after reboot: touch still not really working",

@@ -1,8 +1,8 @@
 diff --git a/lib/actions.sh b/lib/actions.sh
-index 7ed645e..5dcd2d6 100644
+index 7ed645e..eb9f847 100644
 --- a/lib/actions.sh
 +++ b/lib/actions.sh
-@@ -45,9 +45,15 @@ duo_need_initramfs() { DUO_NEED_INITRAMFS=1; }
+@@ -45,9 +45,24 @@ duo_need_initramfs() { DUO_NEED_INITRAMFS=1; }
  duo_install_file() {
  	local src="$1" dest="$2" mode="${3:-0644}" bak
  	[[ -f $src ]] || die "missing source file: $src"
@@ -11,12 +11,32 @@ index 7ed645e..5dcd2d6 100644
 +		&& [[ $(stat -c %a "$dest") == "${mode#0}" ]]; then
  		info "unchanged: $dest"
 -		_record file "$dest" "$(_existing_backup "$dest")"
++		# Re-apply: this module already recorded the destination; keep the
++		# first record and do not back up the module's own copy (revert replays
++		# newest first, so that backup was harmless but redundant).
++		_manifest_has_file "$dest" && return 0
 +		# SRC-001 fix: back up a pre-existing identical destination before
 +		# recording it. A bare "-" would make revert treat the file as module
-+		# created and delete it. Backing up is safe for a file this module
-+		# created earlier: its older "-" manifest line still wins on revert
-+		# (manifests replay newest first), so the file is still removed then.
++		# created and delete it.
 +		_record file "$dest" "$(_backup_once "$dest")"
++		return 0
++	fi
++	if _manifest_has_file "$dest"; then
++		# Already owned by this module: update in place, keep the first record.
++		install -D -m "$mode" "$src" "$dest"
++		_mark_for_path "$dest"
++		ok "updated $dest"
  		return 0
  	fi
  	bak="$(_backup_once "$dest")"
+@@ -78,6 +93,10 @@ _backup_once() {
+ 	echo "$bak"
+ }
+ 
++_manifest_has_file() {
++	[[ -f $(_manifest) ]] && awk -F'\t' -v d="$1" '$1 == "file" && $2 == d { f = 1 } END { exit !f }' "$(_manifest)"
++}
++
+ _existing_backup() {
+ 	local bak
+ 	bak="$(_backup_dir)$1"

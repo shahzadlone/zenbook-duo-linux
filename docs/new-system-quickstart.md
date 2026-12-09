@@ -1,40 +1,78 @@
-# New UX8407AA system quickstart (touch, keyboard)
+# New UX8407AA system quickstart: touch and detachable keyboard
 
-Use this on a freshly installed ASUS Zenbook Duo **UX8407AA** running Linux 7.2.x or 7.3.x (validated route: CachyOS + KDE Wayland). For other models, create a new machine profile first; do not force these fixes.
+This is a playbook for an agent on a freshly installed ASUS Zenbook Duo **UX8407AA** running Linux 7.2.x or 7.3.x. It was validated on CachyOS + KDE Wayland, kernels 7.3.6 and 7.3.8. The user only does three things: types the sudo password once, reboots, and detaches the keyboard and presses F11. The agent does everything else.
 
-## Symptoms these fixes address
+Other models need a new machine profile first; see [Adapting to another ASUS laptop](#adapting-to-another-asus-laptop). Never force these fixes onto a board they were not made for.
+
+## What is broken out of the box, and why
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Top touchscreen dead, or dies after minutes; kernel log shows `raydium_i2c_irq` Oops and `irq 108: nobody cared` | `raydium_i2c_ts` claims RAYD0001, which uses HID-over-I2C | `touchscreen-hid` (blacklist plus 180° calibration) |
-| Touches on the top screen land mirrored | The top panel is mounted 180°; its digitizer is not | Same udev calibration rule |
-| Top screen shows upside down | Hardware mounting | Rotate eDP-1 180° in display settings. This is correct, not a defect |
-| Keyboard works docked but not detached | Bluetooth never paired | `scripts/pair-duo-keyboard.sh` |
-| Keyboard backlight or Fn keys do nothing | Duo IDs 0x1cd7/0x1cd8 are missing from mainline `hid-asus` | `keyboard-hid-asus` DKMS |
+| Top touchscreen dead, or dies after a few minutes. Kernel log: `raydium_i2c_irq` Oops, then `irq 108: nobody cared` | `raydium_i2c_ts` claims RAYD0001, which uses HID-over-I2C (`_CID PNP0C50`). The crash **recurs**; a reboot only recovers touch until the next crash. | `touchscreen-hid`: blacklists that driver so `i2c_hid_acpi` + `hid-multitouch` bind |
+| Top-screen touches land mirrored | The top panel is mounted 180° and its digitizer is not | Same module: libinput calibration `-1 0 1 0 -1 1` |
+| Top screen displays upside down | Hardware mounting | Rotate eDP-1 by 180° in display settings. This is correct, not a defect |
+| Keyboard works docked but not detached | Detached, it uses Bluetooth, and it was never paired | `scripts/pair-duo-keyboard.sh` |
+| Keyboard backlight or Fn keys do nothing | Duo IDs `0b05:1cd7` (USB) and `0b05:1cd8` (Bluetooth) are missing from mainline `hid-asus` | `keyboard-hid-asus` DKMS |
 
-## Procedure
+## Agent playbook
 
-1. Identify the machine: `cat /sys/class/dmi/id/board_name` must print `UX8407AA`. Check `uname -r` and check that `/usr/lib/modules/$(uname -r)/build` exists; if not, install the matching headers package.
-2. Confirm the touch diagnosis without changing anything:
-   - `readlink /sys/bus/i2c/devices/i2c-RAYD0001:00/driver`: `raydium_ts` means the fix is needed.
-   - `bash scripts/verify-ux8407aa-input-fixes.sh` prints the current failures.
-3. Apply: `bash scripts/apply-ux8407aa-input-fixes.sh`. The user must run this in their own terminal because it needs sudo. It prepares the SRC-001-fixed Burakgon checkout, applies only `touchscreen-hid` and `keyboard-hid-asus`, and takes a snapper snapshot first.
-4. Reboot, then run `bash scripts/verify-ux8407aa-input-fixes.sh`. All checks except pairing should pass. Test the top screen, bottom screen and pen by hand.
-5. Pair the keyboard: run `bash scripts/pair-duo-keyboard.sh` in the user's terminal. Touch must already work, or a USB keyboard or mouse must be connected. Detach the keyboard and press F11 (pairing mode). If a passkey appears, type it on the detached keyboard. The keyboard gets a new address every time it enters pairing mode.
-6. Record the results in a trial, then update `state.json`, the open issues and the handoff.
+The agent normally has no sudo. Everything except step 2 runs from agent tool calls.
 
-Rollback: `sudo .local/research/burakgon-fixed/duo revert touchscreen-hid keyboard-hid-asus`, then reboot. Alternatively, boot the pre-apply snapper snapshot or the LTS kernel from the boot menu.
+1. **Check** (agent, read-only): run `bash scripts/verify-ux8407aa-input-fixes.sh`. It confirms the board and ends with one `NEXT:` line saying what to do. On a fresh system it reports `RAYD0001 driver is 'raydium_ts'`.
+2. **Install** (user, one sudo password). Tell the user:
+   > Please run `bash scripts/apply-ux8407aa-input-fixes.sh` in a terminal and enter your password. When it says "reboot required", reboot.
 
-## Pitfalls learned (2026-11/12)
+   What the script does:
+   - checks the DMI board and the kernel headers
+   - prepares the reviewed Burakgon checkout with the SRC-001 fix, running its 16-scenario test matrix first
+   - takes a snapper snapshot
+   - applies only `touchscreen-hid` and `keyboard-hid-asus`
+   - writes logs to `.local/trials/<UTC>-input-fixes/`
 
-- Do not treat the raydium Oops as a one-time glitch because a reboot recovers touch. It recurs within an hour. The wrong driver is the cause.
-- Never run `duo apply --recommended`. Use the SRC-001-fixed checkout; the pristine upstream revert can delete pre-existing files.
-- Kernel 7.4+: the `keyboard-hid-asus` DKMS sources cover only 7.2/7.3 (`BUILD_EXCLUSIVE_KERNEL`), so check upstream for a newer source first. `touchscreen-hid` works on any kernel.
-- CachyOS kernels are built with clang. Out-of-tree builds need `LLVM=1`; the module's `dkms.conf` detects this.
-- Agent environment notes:
-  - The agent usually has no sudo, so package root steps as `bash scripts/...` for the user.
-  - The user's shell is fish, so wrap Bash syntax in a script.
-  - `/tmp` may not persist between agent tool calls, so use `.local/`.
-  - The user may not be able to paste terminal output into chat; scripts should write logs under `.local/` that the agent can read.
-- Script bug class: with `set -o pipefail`, `cmd | grep -q` can report false negatives, because grep exits early and the writer gets SIGPIPE. Capture the output into a variable first.
-- Pairing must be interactive, because the passkey appears live. Do not run it from an agent tool call.
+   The agent reads those logs afterwards. The user never needs to paste output.
+3. **Verify** (agent, after the reboot): run the verifier again. Expect 8 passes, with only the Bluetooth pairing missing.
+4. **Pair** (agent starts it; the user only detaches the keyboard):
+   - Start it in the background so it survives the tool call:
+     `mkdir -p .local/pairing && (setsid nohup bash scripts/pair-duo-keyboard.sh > .local/pairing/run.out 2>&1 &)`
+   - Then tell the user:
+     > Take the keyboard off and press F11 once. You don't need to type anything.
+   - Poll `.local/pairing/run.out` with short calls (≤ 90 s each); do not block for minutes. The script scans for up to 5 minutes and retries by itself. It ends with `Keyboard paired ...`.
+   - If a 6-digit code ever appears, it is also shown in a desktop popup. The user types it on the **detached** keyboard and presses Enter; nothing appears on screen while they type, which is normal. Tell them that explicitly, because users assume a detached, unpaired keyboard "can't type".
+5. **Confirm by hand** with the user:
+   - The top screen, bottom screen and pen respond, and touches land under the finger.
+   - The keyboard types while detached and again after re-docking.
+   - The backlight key works.
+6. **Record**: add a trial in `docs/trials/`, and update `machines/<id>/state.json` (module ledger), `docs/open-issues.md` and `docs/handoff.md`.
+
+To undo, run `bash scripts/undo-ux8407aa-input-fixes.sh` (it unpairs, reverts both modules with sudo, then asks for a reboot). Use `--bluetooth-only` to unpair only. If the desktop is unusable, boot the pre-apply snapper snapshot or the LTS kernel from the boot menu instead.
+
+## Pairing details (learned 2026-12-09)
+
+- **The Duo keyboard accepts "Just Works" pairing (no code).** The script tries that first with `bluetoothctl --agent NoInputNoOutput`, then falls back to passkey entry.
+- Pitfall: an interactive `bluetoothctl` registers its own default agent, which asks for a passkey. Sending `agent NoInputNoOutput` afterwards only prints "Agent is already registered", and nothing changes. Select the agent with the `--agent` command-line option.
+- The first attempt failed because a passkey was displayed and never typed; the link then timed out (`AuthenticationFailed`/`Canceled`).
+- Each pairing-mode entry (F11) can give the keyboard a new address. The script matches the keyboard by name (`ASUS Zenbook Duo Keyboard`) and removes stale unpaired entries.
+- **Open question (DUO-013):** after a Just Works pairing, bluetoothd logged `Error reading PNP_ID value`. The Bluetooth HID device then appeared as `0005:0000:0000` instead of `0005:0B05:1CD8`. Typing works through `hid-generic`, but `hid-asus` (backlight, Fn keys) cannot bind over Bluetooth. Hypothesis, untested: the keyboard serves the PnP ID only on an authenticated link. The pairing script and the verifier detect this state. To test the hypothesis, re-pair with `bash scripts/pair-duo-keyboard.sh --secure` (passkey shown in a popup).
+
+## Pitfalls for agents
+
+- Do not call the raydium Oops a one-time glitch because a reboot recovers touch. It came back within 39 minutes on 7.3.6.
+- Never run `duo apply --recommended`. Use only the SRC-001-fixed checkout made by `scripts/setup-burakgon-fixed.sh`, because the pristine upstream revert can delete pre-existing files.
+- Applying twice is safe. A re-apply keeps the first manifest record, and revert replays the manifest newest first.
+- The `keyboard-hid-asus` sources cover kernels 7.2/7.3 only (`BUILD_EXCLUSIVE_KERNEL`). On 7.4+, check upstream for new sources first. DKMS rebuilt the module automatically on the 7.3.6 → 7.3.8 update. It skips the 6.18 LTS kernel, which is expected and harmless: the keyboard works there without the extras.
+- CachyOS kernels are built with clang, so out-of-tree builds need `LLVM=1`. The module's `dkms.conf` detects this.
+- Environment:
+  - The agent usually has no sudo.
+  - The user's shell may be fish, so put Bash syntax in scripts.
+  - `/tmp` may not persist between tool calls; use `.local/`.
+  - The user may not be able to paste output into chat, so scripts write logs that the agent can read.
+- Script bug class: with `set -o pipefail`, `cmd | grep -q` can give false results because grep exits early and the writer gets SIGPIPE. Capture output into a variable first.
+
+## Adapting to another ASUS laptop
+
+The method carries over even where the specific fixes do not:
+
+1. Create `machines/<id>/` from `templates/machine.md`. Record DMI board, kernel and distro.
+2. Touch: `ls /sys/bus/i2c/devices/` and `readlink .../driver` for each touch controller. A device with `_CID PNP0C50` (check `cat /sys/bus/i2c/devices/<dev>/firmware_node/modalias` or the ACPI tables) belongs on `i2c_hid_acpi`. If a vendor driver claims it and crashes, blacklist that driver the same way `touchscreen-hid` does. Find the calibration matrix by touching the corners.
+3. Keyboard: get the USB ID from `lsusb` when docked and the Bluetooth ID from `bluetoothctl info <mac>` (`Modalias`) when detached. Check whether mainline `hid-asus` lists them (`modinfo hid_asus | grep -i <product>`). Pairing works the same way; pass `--name REGEX` to `scripts/auto-pair-duo-keyboard.py` if the keyboard has a different name.
+4. Do not reuse UX8407AA modules or DKMS IDs on another board without a source review and a new trial.

@@ -5,7 +5,12 @@ pass=0 fail=0
 ok() { printf 'PASS  %s\n' "$*"; pass=$((pass + 1)); }
 bad() { printf 'FAIL  %s\n' "$*"; fail=$((fail + 1)); }
 
-echo "kernel $(uname -r), boot $(cat /proc/sys/kernel/random/boot_id)"
+board=$(cat /sys/class/dmi/id/board_name 2>/dev/null)
+echo "board ${board:-unknown}, kernel $(uname -r), boot $(cat /proc/sys/kernel/random/boot_id)"
+if [[ $board != UX8407AA ]]; then
+    echo "STOP: these checks and fixes are for UX8407AA. See 'Adapting to another ASUS laptop' in docs/new-system-quickstart.md."
+    exit 2
+fi
 drv=$(basename "$(readlink /sys/bus/i2c/devices/i2c-RAYD0001:00/driver 2>/dev/null)" 2>/dev/null)
 [[ $drv == i2c_hid_acpi ]] && ok "RAYD0001 top touchscreen bound to i2c_hid_acpi" \
     || bad "RAYD0001 driver is '${drv:-none}' (want i2c_hid_acpi)"
@@ -40,12 +45,34 @@ done
 [[ -e /sys/class/leds/asus::kbd_backlight/brightness ]] && ok "asus::kbd_backlight LED present" \
     || bad "asus::kbd_backlight LED missing"
 
+zeroid=0
+for d in /sys/bus/hid/devices/0005:0000:0000.*; do
+    [[ -e $d/uevent ]] && grep -q 'HID_NAME=ASUS Zenbook Duo Keyboard' "$d/uevent" && zeroid=1
+done
+((zeroid)) && bad "Bluetooth keyboard has vendor/product 0000:0000 (PnP ID not read): hid-asus cannot bind, re-pair with --secure"
 if bluetoothctl devices Paired 2>/dev/null | grep -qi 'zenbook\|asus.*keyboard'; then
     ok "Duo keyboard paired over Bluetooth"
 else
     bad "Duo keyboard not paired over Bluetooth (run: bash scripts/pair-duo-keyboard.sh)"
 fi
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
-echo "Manual checks: touch the top screen (lands under finger?), bottom screen, pen;"
-echo "keyboard backlight key; detached typing after pairing."
+
+# Tell the user the single next step.
+installed=0
+[[ -f /etc/modprobe.d/zenbook-duo-touchscreen.conf && -d /usr/src/zenbook-duo-hid-asus-1.6 ]] && installed=1
+paired=0
+bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard' && paired=1
+if [[ $drv != i2c_hid_acpi || $mod != */updates/dkms/* ]]; then
+    if ((installed)); then
+        echo "NEXT: fixes are installed but not active yet -> reboot, then run this check again."
+    else
+        echo "NEXT: install the fixes -> bash scripts/apply-ux8407aa-input-fixes.sh (asks for sudo), then reboot."
+    fi
+elif ((!paired)); then
+    echo "NEXT: pair the keyboard -> bash scripts/pair-duo-keyboard.sh"
+    echo "      then detach the keyboard and press F11 once. No code needs to be typed."
+else
+    echo "NEXT: all automatic checks pass. Test by hand: touch the top screen (lands under"
+    echo "      the finger?), bottom screen, pen, backlight key, typing with keyboard detached."
+fi
 ((fail == 0))

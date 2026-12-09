@@ -3,7 +3,7 @@
 - Machine: ux8407aa-2026 (DMI board UX8407AA, BIOS 305), CachyOS, KDE Wayland
 - Kernel: 7.3.6-3-cachyos (headers installed), LTS 6.18.65-1 fallback
 - Source: Burakgon `zenbook-duo-2026-linux` at `8030783aac5273da5f2aa0da217a6bc408ee0533` plus local SRC-001 fix (`evidence/research/burakgon-rollback-fix.patch`)
-- State: **proposed, script ready; user run pending**
+- State: **applied; touch and keyboard validated by verifier and user (2026-12-09); Bluetooth extras open (DUO-013)**
 
 ## Problem (observed)
 
@@ -55,4 +55,33 @@ Before the fix, the verifier gave 1 pass and 8 failures, the expected pre-fix st
 
 ## Results
 
-Pending. Record the apply log, the verifier output and the manual test outcome here.
+### Apply runs (user-run, logs in ignored `.local/trials/`)
+
+- `20261203T124643Z`, kernel 7.3.6-3:
+  - Installed `dkms`.
+  - Both modules applied (snapper post snapshot 35).
+  - DKMS module built for 7.3.6-3-cachyos and skipped for 6.18.65 LTS (`BUILD_EXCLUSIVE_KERNEL`, expected).
+- `20261209T083019Z`, re-apply after the kernel updated to 7.3.8-1:
+  - The touchscreen files were reported `unchanged`.
+  - DKMS module built for 7.3.8-1-cachyos.
+  - The manifest gained redundant backup records (harmless, because revert replays newest first). Later applies avoid them: the fix now keeps the first record, and test 10 was added (16 of 16 pass).
+
+### Verification on 7.3.8-1-cachyos (agent-run, 2026-12-09)
+
+Verifier with the keyboard docked: **9 passed, 0 failed**.
+- RAYD0001 is on `i2c_hid_acpi`, and `raydium_i2c_ts` is not loaded.
+- 3 top-touch nodes, all calibrated.
+- No `raydium_i2c_irq` crash this boot.
+- `hid_asus` loads from `updates/dkms`.
+- 5 keyboard interfaces are bound to `asus`, and `asus::kbd_backlight` is present.
+- The keyboard is paired.
+
+### Bluetooth pairing (agent-run, user detached the keyboard and pressed F11)
+
+1. Attempt 1 (bluetoothctl default agent): the passkey `062737` was displayed but never typed, and pairing timed out with `AuthenticationFailed`. The user believed a detached keyboard could not type at all.
+2. Attempt 2: `agent NoInputNoOutput` sent inside a running session had no effect ("Agent is already registered"), so passkeys were shown again. The script also excluded the same keyboard from retries.
+3. Attempt 3: `bluetoothctl --agent NoInputNoOutput` gave Just Works pairing with no code. Result: **Paired, Bonded, Trusted, Connected**. **User-confirmed: the detached keyboard types.**
+
+Remaining issue (DUO-013): bluetoothd logged `Error reading PNP_ID value`, and the BLE HID device appeared as `0005:0000:0000`, so `hid-asus` was not bound over Bluetooth. The untested hypothesis is that an authenticated (passkey) pairing is needed; test it with `pair-duo-keyboard.sh --secure` on the retry.
+
+Manual touch test by the user: touch reported working. A detailed check (under the finger, bottom screen, pen) is to be repeated on the retry.

@@ -45,7 +45,14 @@ If a live user has not authorized risky hardware work, explain the concrete prop
 
 ## New-system fast path
 
-For a UX8407AA with dead or crashing touch, or a keyboard that does not work detached, follow [docs/new-system-quickstart.md](docs/new-system-quickstart.md). Run the read-only verifier, have the user run the apply script, reboot, verify, then pair. The raydium Oops is a wrong-driver bug that recurs; do not treat it as a glitch. The agent normally has no sudo: package root steps as scripts the user runs, and have scripts write logs under `.local/` because the user may not be able to paste output into chat.
+For a UX8407AA with dead or crashing touch, or a keyboard that does not work detached, follow the agent playbook in [docs/new-system-quickstart.md](docs/new-system-quickstart.md):
+1. Run the verifier (read-only); it ends with a `NEXT:` line.
+2. The user runs the apply script once (sudo) and reboots.
+3. Verify again.
+4. Pair. The agent starts the pairing script in the background. The user only detaches the keyboard and presses F11, and no code is needed.
+5. Record the results.
+
+The raydium Oops is a wrong-driver bug that recurs; do not treat it as a glitch. The agent normally has no sudo, so package root steps as scripts, and have scripts write logs under `.local/` because the user may not be able to paste output into chat.
 
 ## Upstream implementation cautions
 
