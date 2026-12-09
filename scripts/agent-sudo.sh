@@ -1,78 +1,56 @@
 #!/usr/bin/env bash
-# Agent side: run a command that needs the user's sudo password in a terminal the user
-# sees, wait for it, and print its output and exit code. The password goes straight to
-# sudo in that terminal; the agent never sees it.
-#
-#   bash scripts/agent-sudo.sh "What this does, in one line" CMD [ARGS...]
-#
-# In herdr (hc + herdr-app, HC_TERMINAL_ID set): splits a pane below the agent's pane.
-# Otherwise: opens a Konsole window. The command runs from the repository root.
-# Before anything opens, the user is asked (clickable notification, no keyboard
-# needed, time-limited) whether to open the password prompt now, and told which keyboard
-# to type on. Not confirmed -> nothing opens, exit 4.
-#   AGENT_SUDO_KEYBOARD="..."   override the keyboard hint
-#   AGENT_SUDO_NOASK=1          skip the question (only when the user just agreed in chat)
-# Exit code: the command's. Transcript: .local/agent-sudo/<UTC>.txt
+# Agent entry point. Never read sudo credentials from chat, stdin or a pane capture.
 set -uo pipefail
-repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-(($# >= 2)) || { echo "usage: agent-sudo.sh \"description\" CMD [ARGS...]" >&2; exit 2; }
+umask 077
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+(($# >= 2)) || { echo 'usage: agent-sudo.sh "reason" CMD [ARGS...]' >&2; exit 2; }
 desc=$1; shift
-dir=$repo_root/.local/agent-sudo
-mkdir -p "$dir"
-id=$(date -u +%Y%m%dT%H%M%SZ)
-
-# which keyboard to type the password on
-if [[ -z ${AGENT_SUDO_KEYBOARD:-} ]]; then
-	if grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; then
-		AGENT_SUDO_KEYBOARD="the docked Zenbook keyboard, or your external keyboard (reconnect it if it is off)"
-	else
-		AGENT_SUDO_KEYBOARD="your external keyboard (reconnect it if it is off), or dock the Zenbook keyboard first"
-	fi
+has(){ command -v "$1" >/dev/null; }
+gui(){ [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]; }
+manual(){
+	printf 'No prompt opened. In your own visible terminal, from the repository, run:\n  bash scripts/agent-sudo.sh --manual %s\n' "$(printf '%q ' "$desc" "$@")"
+	printf 'Run it yourself only if you agree. Never paste a password into chat.\n'
+}
+if [[ $desc == --manual ]]; then
+	(($# >= 2)) && [[ -t 0 && -t 1 ]] || { echo 'Manual mode requires a user-operated terminal, a reason and a command.' >&2; exit 2; }
+	desc=$1; shift; backend=manual; where='this terminal'
+elif [[ -n ${TMUX:-} && ${TMUX_PANE:-} =~ ^%[0-9]+$ ]] && has tmux && [[ $(tmux display-message -p -t "$TMUX_PANE" '#{session_attached}:#{window_active}' 2>/dev/null) =~ ^[1-9][0-9]*:1$ ]]; then
+	backend=tmux; where='a new tmux pane below the agent'
+elif [[ -n ${REX_BLOCK:-} ]] && has rex; then backend=rex; where='a new Rex split beside the agent'
+elif [[ -n ${HC_TERMINAL_ID:-} ]] && has herdr-app && has hc; then backend=herdr; where='a new herdr pane below the agent'
+elif gui && has konsole; then backend=konsole; where='a separate Konsole window'
+elif gui && [[ -n ${DISPLAY:-} ]] && has xterm; then backend=xterm; where='a separate xterm window'
+else manual "$@"; exit 3; fi
+keyboard=${AGENT_SUDO_KEYBOARD:-}
+if [[ -z $keyboard ]]; then
+	if grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; then keyboard='the docked Zenbook keyboard or your external keyboard'
+	else keyboard='your external keyboard (reconnect it first if needed)'; fi
 fi
-if [[ -z ${AGENT_SUDO_NOASK:-} ]]; then
-	a=$(bash "$repo_root/scripts/duo-ask.sh" "The agent needs your password for: $desc
-Type it on $AGENT_SUDO_KEYBOARD.
-Open the password prompt now?" 180)
-	[[ $a == yes ]] || { echo "user did not confirm the password prompt ($a); nothing opened"; exit 4; }
+if [[ $backend != manual && ${AGENT_SUDO_NOASK:-0} != 1 ]]; then
+	a=$(bash "$root/scripts/duo-ask.sh" "$desc
+Open $where now? Type on $keyboard. Password entry is hidden. No or timeout opens nothing." 180)
+	[[ $a == yes ]] || { echo "Not confirmed ($a); nothing opened. If notifications are unavailable, agree in chat before retrying."; exit 4; }
 fi
-out=$dir/$id.txt rcf=$dir/$id.rc
-cmd=$(printf '%q ' "$@")
-
-# what runs in the user's terminal
-inner=$(cat <<EOF
-cd $(printf '%q' "$repo_root")
-B=\$'\e[1m' C=\$'\e[38;5;117m' G=\$'\e[38;5;114m' R=\$'\e[38;5;203m' D=\$'\e[2m' N=\$'\e[0m'
-printf '\n  %s◆ The agent needs your help%s\n  %s\n\n' "\$C\$B" "\$N" "$(printf '%s' "$desc" | sed "s/'/'\\\\''/g")"
-printf '  %sType your password when sudo asks (it is not shown and not seen by the agent).%s\n' "\$D" "\$N"
-printf '  Type on: %s\n  Cannot type? Close this pane; nothing happens without the password.\n\n' "$(printf '%s' "$AGENT_SUDO_KEYBOARD" | sed "s/'/'\\\\''/g")"
-script -qefc $(printf '%q' "$cmd") $(printf '%q' "$out")
-rc=\$?
-echo \$rc > $(printf '%q' "$rcf")
-echo
-if [ \$rc -eq 0 ]; then printf '  %s✔ Done.%s The agent takes it from here; this pane closes in a few seconds.\n' "\$G" "\$N"
-else printf '  %s✘ Finished with an error (%s).%s The agent has the output.\n' "\$R" "\$rc" "\$N"; fi
-sleep 6
-EOF
-)
-
-if [[ -n ${HC_TERMINAL_ID:-} ]] && command -v hc >/dev/null && command -v herdr-app >/dev/null; then
-	t=$(herdr-app do pane.split --direction down --argv "$(python3 -c 'import json,sys; print(json.dumps(["bash","-c",sys.argv[1]]))' "$inner")" \
-		| python3 -c 'import json,sys; print(json.load(sys.stdin)["terminal"])') || { echo "could not open a herdr pane" >&2; exit 3; }
-	echo "opened herdr pane $t below the agent: waiting for the user (no time limit)"
-	until [[ -f $rcf ]]; do
-		hc wait "$t" --timeout 600 >/dev/null 2>&1
-		[[ $(hc get "$t" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])' 2>/dev/null) == live ]] || break
-	done
-	hc rm "$t" >/dev/null 2>&1
-elif command -v konsole >/dev/null; then
-	konsole --separate -e bash -c "$inner" >/dev/null 2>&1 &
-	echo "opened a Konsole window: waiting for the user"
-	while [[ ! -f $rcf ]] && kill -0 $! 2>/dev/null; do sleep 1; done
-else
-	echo "no herdr or Konsole: ask the user to run in a terminal:  $cmd" >&2; exit 3
-fi
-
-[[ -f $out ]] && sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\r//g' "$out" | grep -v '^Script \(started\|done\) on' > "$out.clean" && mv "$out.clean" "$out" && cat "$out"
-rc=$(cat "$rcf" 2>/dev/null || echo 130)
-echo "exit $rc  (transcript: ${out#"$repo_root"/})"
-exit "$rc"
+base=$root/.local/agent-sudo; mkdir -p "$base" || exit 3
+dir=$(mktemp -d "$base/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX") || exit 3
+out=$dir/output.txt; result=$dir/result
+# A delayed launcher may not present a stale prompt. All arguments stay separate.
+argv=(bash "$root/scripts/agent-sudo-terminal.sh" "$dir" "$(( $(date +%s)+30 ))" "$desc" "$keyboard" "$@")
+case $backend in
+manual) "${argv[@]}"; rc=$?; [[ -s $result ]] || exit "$rc" ;;
+tmux) timeout 15 tmux split-window -v -t "$TMUX_PANE" -- "${argv[@]}" || { echo 'tmux did not confirm a split. Check for an existing prompt before using manual mode.'; exit 3; } ;;
+rex) rex run -b "$REX_BLOCK" --split=right -- "${argv[@]}" >"$dir/launcher.log" 2>&1 & ;;
+herdr) json=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1:]))' "${argv[@]}"); timeout 15 herdr-app do pane.split --direction down --argv "$json" >"$dir/launcher.log" || { echo 'herdr did not confirm a split. Check for an existing prompt before using manual mode.'; exit 3; } ;;
+konsole) konsole --separate -e "${argv[@]}" >"$dir/launcher.log" 2>&1 & ;;
+xterm) xterm -T 'Zenbook Duo authorization' -e "${argv[@]}" >"$dir/launcher.log" 2>&1 & ;;
+esac
+printf 'Destination: %s. Waiting for sudo (at most 2 minutes after opening).\n' "$where"
+for ((i=0;i<35;i++)); do [[ -e $dir/open || -e $result ]] && break; sleep 1; done
+[[ -e $dir/open || -e $result ]] || { echo 'Terminal did not open in time. No automatic retry; check the launcher before using manual mode.'; exit 3; }
+for ((i=0;i<135;i++)); do [[ -e $dir/running || -e $result ]] && break; sleep 1; done
+[[ -e $dir/running || -e $result ]] || { echo 'Authorization pane closed or expired; check status before retrying.'; exit 4; }
+# Do not terminate a live package transaction if the agent stops waiting.
+for ((i=0;i<1800;i++)); do [[ -s $result ]] && break; sleep 1; done
+[[ -s $result ]] || { echo "No completion result; inspect $dir before retrying. Do not start a duplicate install."; exit 124; }
+[[ ! -f $out ]] || tail -n 100 -- "$out"
+rc=$(<"$result"); echo "exit $rc (record: ${dir#"$root"/})"; exit "$rc"

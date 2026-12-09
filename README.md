@@ -48,7 +48,7 @@ Burakgon modules are individual fixes: some change configuration or add firmware
 
 ### Configure an installed UX8407AA
 
-Open the cloned repository in your KDE Wayland session with the Duo keyboard docked. **For guided setup**, start your agent in a herdr tab, or start OMP in the repository, and paste [Prompt 2](#prompt-2--finish-setup-locally-on-the-linux-laptop) **into the agent chat**, not the shell. If you already have an agent, skip the Codex installation below.
+Open the cloned repository in your KDE Wayland session with the Duo keyboard docked. **For guided setup**, start your agent (for example OMP) in the repository using **herdr, Rex, tmux, or a regular terminal**, and paste [Prompt 2](#prompt-2--finish-setup-locally-on-the-linux-laptop) **into the agent chat**, not the shell. If you already have an agent, skip the Codex installation below.
 
 **Without an agent**, run this instead (do not run both flows at once):
 
@@ -138,7 +138,7 @@ Clone the repository first if you skipped the Codex instructions. Follow Claude'
 
 ## Continue with an AI agent
 
-Choose the prompt for the computer the agent is actually running on. Expand it, copy the full text, and paste it into your agent chat (for example, OMP, Codex, or Claude Code) from the repository directory. A herdr tab can host the agent session.
+Choose the prompt for the computer the agent is actually running on. Expand it, copy the full text, and paste it into your agent chat (for example, OMP, Codex, or Claude Code) from the repository directory. No multiplexer is required. For privileged steps, the confirmation names the destination: a multiplexer pane or a separate desktop terminal. If neither is available, the agent provides a manual command instead of prompting invisibly.
 
 ## Prompt 1 — guide me from another computer
 
@@ -201,7 +201,7 @@ bash scripts/duo-setup.sh --status. Drive bash scripts/duo-setup.sh --next from
 there. Skip working stages; don't use blanket presets. Verify kernel compatibility
 and rollback before changing anything. Announce each sudo request in chat, name
 the keyboard to use, and use scripts/agent-sudo.sh with clickable confirmation.
-Never ask for a password in chat. Save a checkpoint before a restart.
+Never ask for a password in chat or feed one into a pane. If no visible terminal is available, give me the manual command; if I decline or miss a prompt, do not retry automatically. Save a checkpoint before a restart.
 
 Offer the choices in machines/ux8407aa-2026/saved-desktop.md. Compare the saved
 power settings first. Check live display scale, orientation and hinge alignment;

@@ -55,11 +55,11 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
 1. `bash scripts/duo-setup.sh --next`
 2. Act on the result:
    - `TEST S`: ask the `ASK` lines in chat, then `--mark S yes|failed "what happened"`.
-   - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (opens a herdr pane below the agent, or a Konsole window; the password goes straight to sudo), then tell the user about the restart.
+   - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (chooses a visible tmux, Rex or herdr pane, desktop terminal, or manual handoff; the password goes straight to sudo), then tell the user about the restart.
    - `GUARD`: install the keyboard dock guard via agent-sudo (before pairing, DUO-013).
    - `PAIR`: follow the [secure keyboard pairing and recovery checklist](docs/new-system-quickstart.md#secure-keyboard-pairing-and-recovery). Use `--secure`; distinguish a fresh bond, saved-bond reconnect, and automatic handoff. Never remove an existing bond without permission.
    - `POWER-SETTINGS`: `python3 scripts/power-config.py show/apply`, then `--mark power-settings`.
-   - `RESTART`: ask the user to restart. pi comes back in herdr by itself.
+   - `RESTART`: ask the user to restart. Resume from `--next` after login; do not assume the multiplexer or agent session survived.
 3. Repeat until `DONE`.
 
 Hands-on test rules:

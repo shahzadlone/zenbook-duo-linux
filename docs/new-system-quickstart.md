@@ -40,9 +40,10 @@ Once the Duo keyboard is paired, it can keep sending its keys over a stale Bluet
 ## Agent-guided (recommended when an agent is available)
 
 The user just talks to the agent. The agent follows `bash scripts/duo-setup.sh --next`, which uses the same plan as the interactive setup.
-- Steps that need root open in a pane below the agent's (herdr) or in a Konsole window, through `scripts/agent-sudo.sh`. The user types the password there; the agent never sees it, and reads the result when the step finishes.
+- `scripts/agent-sudo.sh` selects an attached tmux session (`TMUX_PANE`), a [Rex split](https://www.superlogical.com/rex/docs/reference/cli) (`REX_BLOCK`), a herdr pane, or a separate Konsole/X11 xterm window. With no usable launcher it prints a command for the user to run in their own terminal; it never assumes the agent’s stdin is visible. A missing or unresponsive launcher does not trigger a second prompt. If a split cannot open, use `bash scripts/agent-sudo.sh --manual "reason" CMD [ARGS...]` yourself from the repository.
 - The agent asks the hands-on tests in chat and records them with `--mark`.
-- Restarts are the user's; pi resumes in herdr afterwards.
+- Before opening anything, announce the reason in chat. The clickable confirmation names the destination and keyboard. If notifications are unavailable, stop: use manual mode or `AGENT_SUDO_NOASK=1` only immediately after explicit chat consent. Password characters do not echo. Ctrl+C before authorization cancels; authorization expires after two minutes. A cached sudo ticket can mean no password is needed. Don't close a running installation. No passwords should go into chat, multiplexer's send-keys commands, or transcripts.
+- Restarts are the user's. A plain terminal or tmux server is not guaranteed to survive reboot. After login reopen the repo and run `bash scripts/duo-setup.sh --next` in agent-guided mode, or `bash scripts/duo-setup.sh` for interactive setup. Resume from recorded state, not from the first install step.
 
 ## Agent playbook
 
