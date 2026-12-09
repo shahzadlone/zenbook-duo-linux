@@ -86,6 +86,38 @@ After logging out and back in:
 - `powerprofilesctl set power-saver` lowers package power (PL1 about 20–30 W) and fans.
 - `verify power` reports thermald and the profile sync as active.
 
+## Optional final step: the user's power settings profile
+
+Run this after all stages are done, so every machine uses the same power behaviour. `config/power/<name>/` keeps a named profile:
+- `powerdevilrc`: KDE power management for **AC, Battery and Low battery** (power profile, dim/off timeouts, suspend, battery levels).
+- `kscreenlockerrc`: screen locking.
+- `system.json`: charge limit, sleep mode, logind/sleep overrides.
+
+```
+python3 scripts/power-config.py show  [NAME]   # table of the saved settings
+python3 scripts/power-config.py check [NAME]   # read-only; lists every difference
+python3 scripts/power-config.py apply [NAME]   # writes KDE files (backup in .local/power-backup/), reloads PowerDevil
+python3 scripts/power-config.py capture NAME   # save this machine's current settings as NAME
+```
+
+The default profile `default` was captured from ux8407aa-2026 on 2026-12-09:
+
+| | AC | Battery | Low battery |
+|---|---|---|---|
+| Power profile | performance | balanced | power-saver |
+| Dim screen | 15 min | 15 min | 5 min |
+| Screen off | 30 min | 30 min | 15 min |
+| Screen off when locked | 5 min | 5 min | 5 min |
+| Auto-suspend | never | never | after 30 min (default action) |
+
+Other saved settings:
+- Battery low 20 %, critical 10 %.
+- Screen auto-lock off.
+- Charge limit 100 %, sleep mode s2idle.
+- No logind or sleep overrides.
+
+`apply` changes only user files. System differences, such as the charge limit, are printed with the sudo command to run. The agent can run `check` and `apply` itself; no root is needed for the KDE part.
+
 ## Rollback
 
 - `bash scripts/duo-stage.sh undo STAGE`, then reboot or log out and back in.

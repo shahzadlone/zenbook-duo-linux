@@ -60,6 +60,7 @@ cmd_list() {
 		done
 	done
 	echo "deferred: $deferred"
+	echo "optional final step: user power settings profile -> python3 scripts/power-config.py check|apply [NAME]"
 }
 
 # Stage-specific checks beyond `duo status`. Print PASS/FAIL lines; return failures.
@@ -131,6 +132,7 @@ cmd_verify() {
 		((napplied < n)) && [[ -z $next ]] && next="stage '$s' is partly applied: bash scripts/duo-stage.sh apply $s"
 	done
 	echo
+	[[ -z $next && -z $only ]] && next="all stages pass. Optional final step: python3 scripts/power-config.py check (then apply) to match the saved power settings"
 	echo "NEXT: ${next:-all checked stages pass. Test by hand (see docs/ux8407aa-stages.md for the manual checks of each stage).}"
 	((total_fail == 0))
 }

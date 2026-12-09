@@ -1,0 +1,11 @@
+{
+  "charge_control_end_threshold": "100",
+  "charge_control_start_threshold": null,
+  "mem_sleep": "[s2idle] deep",
+  "logind_conf": [],
+  "logind_conf_d": [],
+  "sleep_conf": [],
+  "sleep_conf_d": [],
+  "captured": "2026-12-09T04:02:08-0500",
+  "machine": "Zenbook Duo UX8407AA"
+}
