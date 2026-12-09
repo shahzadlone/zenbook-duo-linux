@@ -1,0 +1,7 @@
+[Unit]
+Description=Zenbook Duo keyboard lifted: allow its Bluetooth link (zenbook-duo-linux)
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/zenbook-duo-linux/zenbook-duo-kbd-dock undock

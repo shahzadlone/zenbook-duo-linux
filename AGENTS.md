@@ -65,6 +65,7 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
 Hands-on test rules:
 - Ask through `bash scripts/duo-ask.sh "question" [s]`: a notification with buttons, answerable without a keyboard, time-limited (prints yes/no/skip/timeout). The keyboard or touch may be what is broken.
 - Every wait for the user is bounded and has a stated fallback.
+- For physical steps (lift, dock, rotate), instruct by `notify-send` and **detect the result yourself** (USB 1cd7 present, kscreen output state, rotation) instead of asking for a chat reply. The user may have no working keyboard.
 - Test automatically whatever a script can test; ask only what needs eyes or hands.
 - After a keyboard moves between Bluetooth and USB, or a touch controller is reset, KDE can keep a key or touch "held". Advise pressing and releasing Ctrl, Alt, Shift and Fn before suspecting a driver.
 
