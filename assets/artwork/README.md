@@ -1,5 +1,7 @@
 # README artwork
 
+The current [cover](guide-cover.svg), [short handoff animation](keyboard-handoff.gif) and [static alternative](keyboard-handoff-still.svg) are original programmatic illustrations of the 2026 reference workflow, not captured hardware output. Rebuild with `python3 assets/artwork/render-guide.py` (Python, `rsvg-convert`, ImageMagick `magick`). The earlier concept illustrations remain below.
+
 Two original concept illustrations were generated for this project with the
 built-in image-generation tool on 2026-11-03.
 

@@ -20,6 +20,8 @@ On a new session read DMI product/board, OS release, kernel, desktop/session typ
 
 Current route: UX8407AA + CachyOS + KDE Wayland → evaluate selected Burakgon modules. UX8406MA/CA and other models → new profile and fresh compatibility assessment. Never set a force-model override just to make an installer proceed.
 
+Route by evidence, not resemblance: match native DMI, distro/session, kernel applicability and feature device IDs to a machine profile. Reuse a tested route only for its matching scope. For a partial match, start with stock behavior and port only the relevant checks; for an unknown laptop create a profile and skip absent hardware. For each new trial record baseline → change → acceptance test → rollback in its own dated journey with exact model in the title. Link it from the profile. Promote a procedure to that model’s guided route only after native validation; do not broaden the 2026 stage planner by bypassing its model gate.
+
 ## Evidence discipline
 
 - Keep `observed`, `user-reported`, `source-verified`, `inferred`, `proposed`, `applied`, and `validated` distinct.

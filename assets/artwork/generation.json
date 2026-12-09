@@ -2,6 +2,15 @@
   "generated_on": "2026-11-03",
   "method": "Built-in image_gen tool",
   "purpose": "Decorative README concept artwork; not hardware photographs, diagnostic output or proof of support.",
+  "guide_illustrations": {
+    "method": "Original vector drawing and frame rendering; see assets/artwork/render-guide.py",
+    "design_brief": "Editorial navy and mint dual-panel cover; illustrate the docked USB and lifted Bluetooth states of the 2026 reference laptop. Supply a nonanimated alternative. These are schematics, not screenshots.",
+    "sha256": {
+      "guide-cover.svg": "0fa0dde76db3aba75abfb4e21f5b34348b8e65d80dfa1160d0b8715a39a8b30f",
+      "keyboard-handoff.gif": "82b754909db2a9933a90da43a79d9be29866627724f4d19c0db05bcf19047f77",
+      "keyboard-handoff-still.svg": "b8740507284e283a08af7dd301465c1c96a0b42d3882df290b4d54eb24bbd33d"
+    }
+  },
   "assets": [
     {
       "path": "assets/artwork/zenbook-duo-linux-hero.png",

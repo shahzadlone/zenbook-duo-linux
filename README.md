@@ -1,7 +1,7 @@
 <a id="top"></a>
 
 <p align="center">
-  <img src="assets/artwork/zenbook-duo-linux-hero.png" alt="Concept artwork of an ASUS Zenbook Duo with two cyan-lit displays, a detached keyboard and the Linux Tux penguin." width="1200" />
+  <img src="assets/artwork/guide-cover.svg" alt="Zenbook Duo Linux field guide: identify the hardware, configure matching features, verify the result." width="1200" />
 </p>
 
 <h1 align="center">ASUS Zenbook Duo · Linux</h1>
@@ -43,7 +43,8 @@ On a Duo, getting to the desktop is only half the job: the lower screen must fol
 | Laptop | Approach |
 | --- | --- |
 | 2026 UX8407AA, CachyOS, KDE Wayland | Start with the distribution's kernel, then select applicable [Burakgon modules](docs/research/burakgon-modules.md) based on actual hardware tests. |
-| 2024/2025 UX8406 family or another distro | Confirm the exact model and software first; use the [project comparison](docs/research/project-comparison.md) to choose compatible fixes. The 2026 patches are not interchangeable with older models. |
+| **2024 UX8406MA · trial planned** | Use either agent prompt to start the [2024 field trial](machines/ux8406-family/README.md). No native validation is claimed yet. Compare candidates against this laptop, not the 2026 module list. |
+| **2025 UX8406CA or any other laptop / distro** | Best effort: reuse identification, recovery planning and acceptance tests. Use a verified matching profile if available; otherwise start from stock Linux. Skip features the hardware does not have. |
 
 Burakgon modules are individual fixes: some change configuration or add firmware, while others build replacement kernel drivers. Installing Linux does **not** automatically mean you need to patch the whole kernel. Check the [source-review findings](docs/research/source-review-findings.md) and hardware compatibility before selecting fixes.
 
@@ -64,6 +65,10 @@ bash scripts/duo-setup.sh
 3. **After login, continue where you left off.** Reopen the agent in the clone if needed. It checks the running drivers and actual behavior before offering the next stage. A working feature does not need reinstalling.
 
 ## What the setup fixes
+
+<p align="center"><img src="assets/artwork/keyboard-handoff.gif" width="680" alt="Illustrated 2026 handoff: docked means USB keyboard and lower screen off; lifted means Bluetooth keyboard and lower screen on." /></p>
+
+<p align="center"><em>2026 reference behavior · schematic, not a hardware recording</em> · <a href="assets/artwork/keyboard-handoff-still.svg">View both states without motion</a></p>
 
 Use the symptom column to find your starting point. The six core stages select **18 modules** for the reference UX8407AA. The optional extras are separate choices, not prerequisites. Tests below are acceptance checks for **your** machine, not promises for another model or kernel.
 
@@ -211,6 +216,8 @@ Read AGENTS.md, docs/handoff.md, docs/new-system-quickstart.md and the relevant
 machine records first. Verify the actual DMI model, installed OS, kernel, desktop
 session, bootloader and root filesystem. Do not apply UX8407AA fixes from WSL,
 live media, or on another model. Start with a short summary of what is verified.
+
+Select a route by observed model, distro/session, kernel and device IDs, not model year alone. For a different laptop, reuse the diagnostic and testing workflow, not the 2026 installer. On the planned 2024 trial, record native results separately from WSL preparation. If no profile matches, start one and propose the smallest reversible change only for an observed failure.
 
 On UX8407AA / CachyOS / KDE Wayland, run bash scripts/duo-stage.sh verify and
 bash scripts/duo-setup.sh --status. Drive bash scripts/duo-setup.sh --next from
