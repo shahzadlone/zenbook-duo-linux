@@ -46,6 +46,25 @@ This project brings together hardware research, installation walkthroughs and tr
 
 Burakgon modules are individual fixes: some change configuration or add firmware, while others build replacement kernel drivers. Installing Linux does **not** automatically mean you need to patch the whole kernel. Check the [source-review findings](docs/research/source-review-findings.md) and hardware compatibility before selecting fixes.
 
+### Configure an installed UX8407AA
+
+Open the cloned repository in your KDE Wayland session with the Duo keyboard docked. **For guided setup**, start your agent in a herdr tab, or start OMP in the repository, and paste [Prompt 2](#prompt-2--finish-setup-locally-on-the-linux-laptop) **into the agent chat**, not the shell. If you already have an agent, skip the Codex installation below.
+
+**Without an agent**, run this instead (do not run both flows at once):
+
+```sh
+bash scripts/duo-setup.sh
+```
+
+The [quickstart](docs/new-system-quickstart.md) covers the six core stages. The [saved ASUS/KDE profile](machines/ux8407aa-2026/saved-desktop.md) also shows how to reproduce these preferences:
+
+| Feature | Recorded UX8407AA setting |
+| --- | --- |
+| Dual displays | Both at native 2880×1800, 144 Hz and 200% scale. In normal landscape, the lower panel starts at (0,900), directly below the upper one, so the pointer crosses at the same column. |
+| Power | Performance on AC, Balanced on battery, Power Saver on low battery; low/critical warnings at 20%/10%. Compare before applying with `python3 scripts/power-config.py check`. |
+| Keyboard | Secure Bluetooth pairing and opt-in automatic USB/Bluetooth handoff. Test actual typing lifted and docked. |
+| Optional desktop extras | **Zenbook Duo Power** at the right end of the bottom panel; Apple-style acceleration for the Duo touchpad, loaded at next login. Neither is required for the core setup. |
+
 ## Install Codex on the CachyOS laptop
 
 Open **Konsole** on the installed laptop. Run each step in order, stopping if a command reports an error.
@@ -119,7 +138,7 @@ Clone the repository first if you skipped the Codex instructions. Follow Claude'
 
 ## Continue with an AI agent
 
-Choose the prompt for the computer the agent is actually running on. Expand it, copy the full text, and paste it into Codex or Claude Code from the repository directory.
+Choose the prompt for the computer the agent is actually running on. Expand it, copy the full text, and paste it into your agent chat (for example, OMP, Codex, or Claude Code) from the repository directory. A herdr tab can host the agent session.
 
 ## Prompt 1 — guide me from another computer
 
@@ -169,42 +188,36 @@ Use this **inside the repository on the installed Linux laptop** to continue con
 <summary><strong>Copy the installed-laptop prompt</strong></summary>
 
 ```text
-Continue configuring this Zenbook Duo locally until its Linux setup is stable.
-Read AGENTS.md, docs/open-issues.md, the relevant machine profile and state.json,
-and its handoff and research before changing hardware settings. Treat findings
-for other machines as reference material, not this machine's measured state.
+Guide this Zenbook Duo through local setup. Drive the steps yourself; ask me only
+for choices, passwords, physical actions, or things you cannot measure.
 
-Verify which machine and environment your terminal actually controls: DMI model,
-distro, kernel, desktop/session, bootloader, encryption and mounts. If it is
-WSL or live media, establish access to the installed target before applying fixes.
+Read AGENTS.md, docs/handoff.md, docs/new-system-quickstart.md and the relevant
+machine records first. Verify the actual DMI model, installed OS, kernel, desktop
+session, bootloader and root filesystem. Do not apply UX8407AA fixes from WSL,
+live media, or on another model. Start with a short summary of what is verified.
 
-Inspect Git state and reconcile remote main while preserving local changes.
-Collect a read-only baseline with bash scripts/collect-diagnostics.sh --sudo and
-review available logs. Verify which fixes are already installed and compare the
-measured state with the record. Investigate unresolved issues using full evidence;
-a clean filtered log or a single successful boot does not establish a lasting fix.
+On UX8407AA / CachyOS / KDE Wayland, run bash scripts/duo-stage.sh verify and
+bash scripts/duo-setup.sh --status. Drive bash scripts/duo-setup.sh --next from
+there. Skip working stages; don't use blanket presets. Verify kernel compatibility
+and rollback before changing anything. Announce each sudo request in chat, name
+the keyboard to use, and use scripts/agent-sudo.sh with clickable confirmation.
+Never ask for a password in chat. Save a checkpoint before a restart.
 
-For UX8407AA/CachyOS/KDE, use selected Burakgon modules appropriate to the actual
-kernel and symptoms, using docs/research/burakgon-modules.md and the source-review
-findings. For other models or distros, assess the compatible approach first.
-Establish recovery, preserve boot/encryption settings and back up affected files.
-Refresh upstream research and verify applicability, dependencies and rollback.
-Implement needed fixes in attributable steps or necessary dependency groups.
-Avoid blanket presets, competing runtimes and patches already included upstream.
+Offer the choices in machines/ux8407aa-2026/saved-desktop.md. Compare the saved
+power settings first. Check live display scale, orientation and hinge alignment;
+don't force landscape positions in portrait. Offer the power widget and touchpad
+curve separately. Do not overwrite unrelated KDE preferences.
 
-Carry out the diagnostics and applicable reversible fixes within this setup task.
-For actions requiring physical interaction or a reboot, save a checkpoint first
-and give me clear instructions. Verify actual loaded drivers, initramfs/boot
-entries and behavior, not just installer exit codes. Test both screens, rotation,
-touch, keyboard dock/Bluetooth, brightness, audio, boot/login and suspend/resume;
-record untested cases and power tradeoffs. Record failed trials and rollbacks too.
+Use timed notifications for hands-on tests. Detect lifts, docks and rotation
+yourself. Follow the quickstart's secure pairing and recovery checklist; never
+remove a saved bond without permission. Test typing on both connections. Combine
+brightness, volume and keyboard light checks in one lift, and reuse a planned
+reboot to check persistence. Keep external input available and waits bounded.
 
-Follow docs/workflow.md and templates/experiment.md after every meaningful trial:
-record exact commands, source commits, kernel, outputs, outcome and rollback;
-update the machine/module ledger, issues, journal, evidence and handoff. Review
-and redact logs before publishing, run repository checks, and commit/push to main
-without overwriting concurrent work. Begin by summarizing the verified state,
-missing evidence and the next concrete action, then continue the work.
+Verify behavior, not just install status. Record results, failures, rollback and
+untested features in this machine's records. Keep raw logs private. When the
+planner says DONE, distinguish completed stages from optional tests or unresolved
+issues. Continue the agreed work without repeating tests that already passed.
 ```
 
 </details>
