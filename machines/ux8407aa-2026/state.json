@@ -218,7 +218,7 @@
     "cold power-on dock/undock matrix",
     "pen mapping",
     "headset and microphone clarity",
-    "suspend/resume on battery",
+    "long-duration battery standby drain and repeated resume",
     "battery/power profiles",
     "webcam/IR",
     "kernel-update/DKMS recovery"
