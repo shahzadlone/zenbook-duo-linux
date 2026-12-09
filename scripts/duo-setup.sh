@@ -223,8 +223,8 @@ setup_pair_keyboard() {
 	say "So the keyboard also works when it is lifted off the laptop."
 	ask "Pair it now? (about a minute)" y || return 0
 	say "Take the keyboard ${B}off${N} the laptop and press ${B}F11${N} once."
-	note "Nothing needs to be typed. If a 6-digit code pops up, type it on the keyboard and press Enter."
-	python3 "$here/auto-pair-duo-keyboard.py" --name "zenbook duo keyboard" --timeout 240 2>&1 | tee -a "$log" | sed "s/^/    $D/; s/\$/$N/"
+	note "Type the displayed six-digit pairing code on the DETACHED Zenbook keyboard and press Enter there. Nothing appears while typing; this is not a sudo password."
+	python3 "$here/auto-pair-duo-keyboard.py" --secure --name '^ASUS Zenbook Duo Keyboard$' --timeout 240 2>&1 | tee -a "$log" | sed "s/^/    $D/; s/\$/$N/"
 	test_ask "Keyboard still OFF the laptop: type a few letters in any text field. Do they appear?"
 	say "Now put the keyboard ${B}back on${N} the laptop and wait 5 seconds."
 	test_ask "Keyboard docked: do letters typed on it appear? (Answer by clicking if not.)"
