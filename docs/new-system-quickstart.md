@@ -88,6 +88,8 @@ On the UX8407AA, a fresh passkey bond restored detached typing and a subsequent 
 
 **Optional, not a final install step:** see [the five extras and fallbacks omitted from the default plan](ux8407aa-stages.md#optional-extras-and-symptom-specific-fallbacks). Only revisit one for a matching preference, symptom and kernel; otherwise skip them all.
 
+For the tested UX8407AA preferences, see the [saved ASUS/KDE configuration](../machines/ux8407aa-2026/saved-desktop.md): exact power profile, panel layout, keyboard handoff, widget placement and touchpad curve. Apply only the preferences wanted on the new machine.
+
 ## Finish in fewer physical steps
 
 Once a saved bond is stable and automatic handoff is enabled, combine the remaining checks in **one normal lift and dock**. Do not press F11. Wait up to 75 seconds for BlueZ (2–30 seconds observed), then test real typing. While both screens are on, test detached brightness against both backlight readings, volume against the default audio sink, and keyboard illumination against the LED reading **and** visible light. Announce each key before its observation window. For volume, use the speaker-icon keys (try Fn if needed) and monitor `wpctl get-volume @DEFAULT_AUDIO_SINK@`; a changing level or mute state verifies desktop handling without root input access. No change or no answer means unconfirmed, not broken. Dock normally and verify actual USB typing. Repeat the basic handoff once after the next planned reboot rather than scheduling a separate restart.
