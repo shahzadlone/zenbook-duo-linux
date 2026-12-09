@@ -1,6 +1,6 @@
 # Current handoff: UX8407AA on CachyOS
 
-Latest on 7.3.8: automatic USB/Bluetooth handoff passed after reboot without re-pairing. Detached brightness controls both panels. Next isolate detached volume and visible keyboard light; do not reinstall or repeat pairing. See the [journal](journey/2026-12-09.md).
+Latest on 7.3.8: automatic USB/Bluetooth handoff passed after reboot without re-pairing. Detached brightness controls both panels. Detached volume, mute and visible keyboard light subsequently passed too; do not reinstall or repeat pairing. See the [journal](journey/2026-12-09.md).
 
 **Latest keyboard and speaker trials:** [2026-12-09 correction and remaining acceptance tests](journey/2026-12-09.md). The recurring keyboard drops include host-requested authentication failures; guard v3 remains enabled.
 

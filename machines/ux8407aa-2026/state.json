@@ -217,7 +217,6 @@
   "untested_features": [
     "cold power-on dock/undock matrix",
     "pen mapping",
-    "detached volume keys and visible keyboard illumination",
     "headset and microphone clarity",
     "suspend/resume on battery",
     "battery/power profiles",
