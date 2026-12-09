@@ -1,5 +1,7 @@
 # Open issues and completed checkpoints
 
+Display checkpoint: see [post-reboot observations](journey/2026-12-09.md).
+
 ## Active
 
 | ID | Priority | State | Next evidence/action |

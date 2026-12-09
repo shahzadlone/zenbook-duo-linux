@@ -1,5 +1,7 @@
 # Evidence catalog
 
+Display checkpoint: see [post-reboot observations](../docs/journey/2026-12-09.md).
+
 All artifacts below relate to the 2026 UX8407AA unless explicitly identified as the older preparation host. [manifest.json](manifest.json) records published hashes, original hashes, provenance, transformations and limitations.
 
 | Artifact | What it establishes | Limits |

@@ -1,5 +1,7 @@
 # Current handoff: UX8407AA on CachyOS
 
+2026-12-09, UX8407AA / 7.3.8-1-cachyos: display stage passed after reboot; docked brightness keys visibly dimmed the top panel, and one KDE brightness change moved both undocked backlights 504 → 252 → 504, visibly together. User reported no ghost pointer, freeze or black screen during this session. This does not resolve DUO-001 or measure panel bit depth. Setup planner returned `DONE`; detached Bluetooth typing remains disabled (DUO-013).
+
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
 ## 2026-12-09 (latest): planned, data-driven setup

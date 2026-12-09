@@ -1,5 +1,7 @@
 # Burakgon module assessment for UX8407AA / CachyOS / KDE
 
+Display checkpoint: see [post-reboot observations](../journey/2026-12-09.md).
+
 **All 23 modules are not applied at this handoff.** This is a selection plan, not a record of working hardware. The catalog preserves the reviewed module metadata and immutable source links. Reassess it against the running kernel and actual symptoms before installation.
 
 ## Candidate selection

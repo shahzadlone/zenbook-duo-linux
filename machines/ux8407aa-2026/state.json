@@ -42,20 +42,20 @@
       "planned_handling": "Not in any stage; see docs/ux8407aa-stages.md"
     },
     "display-dpcd-backlight": {
-      "state": "not_applied",
-      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
+      "state": "validated",
+      "observation": "Active after reboot; visually validated on both panels."
     },
     "display-dsc-10bit": {
-      "state": "not_applied",
-      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
+      "state": "applied",
+      "observation": "Service active; actual bit depth not measured."
     },
     "display-edp2-tcss": {
       "state": "proposed_reviewed",
       "planned_handling": "Stage dock. 2026-12-09: patches apply to cachyos-7.3.8-1 with offsets only, test build OK (LLVM=1). Root post-checks verify the initramfs. Upstream validated on BIOS 310 (this machine: 305)."
     },
     "display-psr-et-off": {
-      "state": "not_applied",
-      "planned_handling": "Stage display (scripts/duo-stage.sh); apply after the previous stage validates"
+      "state": "applied",
+      "observation": "Service active; no ghost pointer observed in session."
     },
     "keyboard-hid-asus": {
       "state": "validated_usb",
@@ -218,8 +218,7 @@
     "dock-undock matrix",
     "touch/pen mapping",
     "automatic rotation",
-    "brightness",
-    "Fn/backlight",
+    "other Fn/media keys",
     "audio and microphones",
     "Bluetooth keyboard pairing",
     "suspend/resume/lid wake",
