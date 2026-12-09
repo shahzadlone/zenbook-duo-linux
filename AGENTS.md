@@ -45,7 +45,7 @@ If a live user has not authorized risky hardware work, explain the concrete prop
 
 ## New-system fast path
 
-For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup.sh` in the KDE session, keyboard docked (ideally in a herdr tab, so both the agent session and the setup survive restarts). It:
+For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup.sh` in the KDE session, keyboard docked. A regular terminal, tmux, Rex or herdr is fine; rely on recorded setup state rather than assuming the agent session survives a reboot. It:
 - plans from `stages/*.stage` for the fewest restarts (no-restart stages first; live attempts before restarts; one shared restart; `ALONE` stages separately);
 - prompts for sudo once per step and reopens itself after each restart;
 - runs automatic checks, then yes/no hands-on tests, with undo on a failure;
@@ -54,13 +54,16 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
 **Agent-guided mode (preferred when the user is in chat):** the agent drives and the user only types a password or answers questions. Loop:
 1. `bash scripts/duo-setup.sh --next`
 2. Act on the result:
-   - `TEST S`: ask the `ASK` lines in chat, then `--mark S yes|failed "what happened"`.
+   - `VERIFIED S`: the automatic checks passed; follow the next actionable line. `BROKEN S`: inspect the failed check and trial logs before deciding on repair or rollback; never advance it as passed.
+   - `TEST S`: automate what can be measured and ask only the remaining `ASK` questions via timed clickable notifications. Use `--mark S yes|failed "what happened"` for a known result. Leave a skipped or unanswered test unconfirmed.
    - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (chooses a visible tmux, Rex or herdr pane, desktop terminal, or manual handoff; the password goes straight to sudo), then tell the user about the restart.
    - `GUARD`: install the keyboard dock guard via agent-sudo (before pairing, DUO-013).
    - `PAIR`: follow the [secure keyboard pairing and recovery checklist](docs/new-system-quickstart.md#secure-keyboard-pairing-and-recovery). Use `--secure`; distinguish a fresh bond, saved-bond reconnect, and automatic handoff. Never remove an existing bond without permission.
    - `POWER-SETTINGS`: `python3 scripts/power-config.py show/apply`, then `--mark power-settings`.
    - `RESTART`: ask the user to restart. Resume from `--next` after login; do not assume the multiplexer or agent session survived.
-3. Repeat until `DONE`.
+3. Repeat until `DONE`. This closes the planner, not every hardware issue. Reconcile the machine journal and open issues, and continue agreed checks without repeating validated ones.
+
+Offer the [saved ASUS/KDE preferences](machines/ux8407aa-2026/saved-desktop.md) separately from fixes. Compare before applying; never copy another machine's Bluetooth bond, output IDs or entire Plasma config. Verify live logical geometry on both panels before changing scale; don't force landscape positions in portrait. Keep optional power telemetry, pointer acceleration, microphone tuning and kernel-specific fallbacks out of the default stages. Use the [quickstart](docs/new-system-quickstart.md) to combine checks in one lift/dock and reuse planned restarts.
 
 Hands-on test rules:
 - Ask through `bash scripts/duo-ask.sh "question" [s]`: a notification with buttons, answerable without a keyboard, time-limited (prints yes/no/skip/timeout). The keyboard or touch may be what is broken.
@@ -74,6 +77,7 @@ Any other root diagnostic goes through `agent-sudo.sh` as well.
 **Password prompts:** never open one by surprise.
 - Say in chat what it is for, and that a password is coming.
 - `agent-sudo.sh` then asks by clickable notification before opening and names the keyboard to type on (the docked Zenbook keyboard, or another keyboard when it is lifted or broken).
+- If the prompt is declined, missed, closed or has no visible destination, stop; never send a password via chat or multiplexer keystrokes. Offer the helper's manual command for a terminal the user controls. Never automatically launch a second prompt or repeat an install whose outcome is unknown.
 - Keyboard experiments must not start while the user may need that keyboard for the password.
 - A test that can break the docked keyboard needs a no-typing recovery ready first: notify, then the user lifts and re-docks while the agent holds BT blocked. Give the bash tool a long timeout, because the user may need time.
 

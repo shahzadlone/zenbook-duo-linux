@@ -7,8 +7,8 @@
 <h1 align="center">ASUS Zenbook Duo · Linux</h1>
 
 <p align="center">
-  <strong>Two screens. A Linux workspace.</strong><br />
-  A community field guide to installing, understanding and refining Linux on the Zenbook Duo.
+  <strong>Lift the keyboard. Use both screens. Dock it and keep typing.</strong><br />
+  An agent-guided Linux setup and field guide for the ASUS Zenbook Duo.
 </p>
 
 <p align="center">
@@ -21,6 +21,7 @@
   <a href="#choose-your-setup">Choose your setup</a> &nbsp;·&nbsp;
   <a href="#install-codex-on-the-cachyos-laptop">Get started</a> &nbsp;·&nbsp;
   <a href="#continue-with-an-ai-agent">AI prompts</a> &nbsp;·&nbsp;
+  <a href="#what-the-setup-fixes">What it fixes</a> &nbsp;·&nbsp;
   <a href="#field-guide">Field guide</a>
 </p>
 
@@ -28,7 +29,7 @@
 
 ## Start here
 
-This project brings together hardware research, installation walkthroughs and troubleshooting, beginning with the **2026 UX8407AA on CachyOS + KDE Plasma + Wayland**. Each machine has its own configuration and test record.
+On a Duo, getting to the desktop is only half the job: the lower screen must follow the keyboard, touches must land on the right panel, and typing must survive the switch from Bluetooth to USB. This guide walks through those transitions on the **2026 UX8407AA with CachyOS and KDE Wayland**. It builds on [Burakgon’s hardware fixes](docs/research/burakgon-modules.md) and adds model checks, staged installation, recovery steps and hands-on tests.
 
 | Preparing an installation | Already running Linux |
 | --- | --- |
@@ -56,14 +57,29 @@ Open the cloned repository in your KDE Wayland session with the Duo keyboard doc
 bash scripts/duo-setup.sh
 ```
 
-The [quickstart](docs/new-system-quickstart.md) covers the six core stages. The [saved ASUS/KDE profile](machines/ux8407aa-2026/saved-desktop.md) also shows how to reproduce these preferences:
+### What to expect from the guided setup
 
-| Feature | Recorded UX8407AA setting |
-| --- | --- |
-| Dual displays | Both at native 2880×1800, 144 Hz and 200% scale. In normal landscape, the lower panel starts at (0,900), directly below the upper one, so the pointer crosses at the same column. |
-| Power | Performance on AC, Balanced on battery, Power Saver on low battery; low/critical warnings at 20%/10%. Compare before applying with `python3 scripts/power-config.py check`. |
-| Keyboard | Secure Bluetooth pairing and opt-in automatic USB/Bluetooth handoff. Test actual typing lifted and docked. |
-| Optional desktop extras | **Zenbook Duo Power** at the right end of the bottom panel; Apple-style acceleration for the Duo touchpad, loaded at next login. Neither is required for the core setup. |
+1. **The agent checks your laptop.** It identifies the model and kernel, reads the existing setup state and skips working stages. A different Duo model takes a different route.
+2. **You approve changes and do the physical checks.** Before an admin step, the agent tells you why, where the password prompt will appear and which keyboard to use. Enter passwords only in that terminal. For tests, lift, dock or rotate when notified; the agent checks what changed.
+3. **After login, continue where you left off.** Reopen the agent in the clone if needed. It checks the running drivers and actual behavior before offering the next stage. A working feature does not need reinstalling.
+
+## What the setup fixes
+
+Use the symptom column to find your starting point. The six core stages select **18 modules** for the reference UX8407AA. The optional extras are separate choices, not prerequisites. Tests below are acceptance checks for **your** machine, not promises for another model or kernel.
+
+| If you see this… | What the guided flow changes | How to tell it worked |
+| --- | --- | --- |
+| Top touchscreen stops responding or taps land on the wrong panel | [Input](docs/ux8407aa-stages.md#input) selects the HID driver; [dock](docs/ux8407aa-stages.md#dock) maps touch per screen. | Tap targets on each panel in a touch-aware app, not a terminal. |
+| Lower OLED stays dark after lifting the keyboard, or stays on underneath it | [Dock](docs/ux8407aa-stages.md#dock) handles lower-panel power and KDE switching. | Lift → lower screen on. Dock → lower screen off. |
+| Picture turns sideways or upside down in book mode | [Rotation](docs/ux8407aa-stages.md#rotation) enables the sensors and accounts for panel mounting. | Turn sideways and back; text should stay upright on both panels. |
+| Brightness keys change an indicator but not both OLEDs | [Display](docs/ux8407aa-stages.md#display) enables hardware brightness; the dock service synchronizes it. | With both panels on, dim and brighten them together. Also check for a trailing cursor; an active service alone does not prove color depth. |
+| Text looks different in size or the cursor jumps sideways at the hinge | [KDE layout](machines/ux8407aa-2026/saved-desktop.md) matches the logical widths: both 2880×1800 at 200%, lower panel at (0,900) in landscape. | Cross the hinge at the center and right edge. [See the before/after diagram.](docs/trials/panel-and-touchpad-comparison.svg) |
+| Keyboard pairs but drops keys when lifted, or stops typing after docking | [Secure pairing and dock guard](docs/new-system-quickstart.md#secure-keyboard-pairing-and-recovery) protect USB typing; automatic handoff is opt-in. | Type lifted, docked, and after a reboot **without pairing again**. Test volume and keyboard light separately. |
+| Palm contact moves the cursor while typing, or Bluetooth tracking feels uneven | [Touchpad](docs/ux8407aa-stages.md#touchpad) configures palm rejection, timing and tracking. | Type with your palm on the edge, then resume pointing. |
+| Power profiles do not stick, or AC and battery use the wrong settings | [Power](docs/ux8407aa-stages.md#power) synchronizes system profiles. The [saved settings](machines/ux8407aa-2026/saved-desktop.md) use performance on AC, balanced on battery and power saver on low battery. | Compare with `python3 scripts/power-config.py check`. Test lid sleep and wake separately on AC and battery. |
+| You want to see watts, or prefer finer slow touchpad movements | **Optional:** add *Zenbook Duo Power* to the panel or try the Apple-style curve. [Choices and tradeoffs](docs/ux8407aa-stages.md#optional-extras-and-symptom-specific-fallbacks). | Open the widget for draw versus charge rate. After login compare a slow aim and a fast flick. |
+
+**Not every symptom needs a patch.** The [quickstart](docs/new-system-quickstart.md) includes speaker, mic and camera checks; passing a frame or detecting an audio device is not a quality test. Use the [fallback list](docs/ux8407aa-stages.md#optional-extras-and-symptom-specific-fallbacks) only for a matching symptom and kernel. See [open issues](docs/open-issues.md) for the limits of what has been validated.
 
 ## Install Codex on the CachyOS laptop
 
@@ -241,7 +257,7 @@ Start the agent **in the cloned repository** and give it the appropriate prompt.
 | [Troubleshooting](docs/open-issues.md) | Known issues, including [installer timeouts](docs/troubleshooting/installer-keyring-timeout.md) and [graphics freezes](docs/troubleshooting/graphics-freeze.md). |
 | [Evidence and logs](evidence/README.md) | Source material and [how to add diagnostic logs](logs/README.md). |
 | [Agent handoff](docs/handoff.md) | The current continuation point for the documented installation. |
-| [New UX8407AA quickstart](docs/new-system-quickstart.md) | One command, `bash scripts/duo-setup.sh`: every fix with the fewest restarts (2), guided checks and tests, resumes itself after restarts, keyboard pairing, power settings. |
+| [New UX8407AA quickstart](docs/new-system-quickstart.md) | Core stages, restart planning, secure pairing, power preferences and recovery. Resume from recorded state after login. |
 | [Stage definitions](stages/README.md) | One file per feature; add a file to ship a new patch or improvement. |
 | [UX8407AA feature stages](docs/ux8407aa-stages.md) | What each stage changes, its checks and its rollback. |
 | [Recording a trial](docs/workflow.md) | A repeatable workflow and [templates](templates/README.md) for preserving results. |
