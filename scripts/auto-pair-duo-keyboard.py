@@ -72,7 +72,13 @@ class Session:
 			self.p.kill()
 
 
-known = {m for m, n in re.findall(r"Device (\S+) (.+)", btctl("devices")) if not NAME_RE.search(n)}
+cached = re.findall(r"Device (\S+) (.+)", btctl("devices"))
+known = {m for m, n in cached if not NAME_RE.search(n)}
+# A bonded keyboard may advertise only RSSI/Connected changes, never its name.
+# Match those updates by the exact address previously resolved by name.
+matching = {m for m, n in cached if NAME_RE.search(n)}
+if len(matching) > 1:
+	sys.exit("Multiple cached devices match; narrow --name before pairing.")
 for m, n in re.findall(r"Device (\S+) (.+)", btctl("devices")):
 	if NAME_RE.search(n) and "Paired: yes" not in btctl("info", m):
 		btctl("remove", m)  # stale unpaired entry from an earlier attempt
@@ -97,7 +103,7 @@ while time.time() < deadline and not ok:
 		for l in s.new_lines():
 			if state == "scan":
 				m = re.search(r"(?:\[NEW\]|\[CHG\])? ?Device (\S+) (?:Name: )?(.+)", l)
-				if m and m.group(1) not in known and NAME_RE.search(m.group(2)):
+				if m and m.group(1) not in known and (m.group(1) in matching or NAME_RE.search(m.group(2))):
 					mac = m.group(1)
 					say(f"Found {m.group(2)} ({mac}); pairing (method {agent})...")
 					s.send("scan off"); s.send(f"pair {mac}"); state = "pair"

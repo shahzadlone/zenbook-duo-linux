@@ -1,5 +1,7 @@
 # Open issues and completed checkpoints
 
+**Latest keyboard and speaker trials:** [2026-12-09 correction and remaining acceptance tests](journey/2026-12-09.md). The recurring keyboard drops include host-requested authentication failures; guard v3 remains enabled.
+
 Display checkpoint: see [post-reboot observations](journey/2026-12-09.md).
 
 ## Active
