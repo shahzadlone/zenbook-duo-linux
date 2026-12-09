@@ -10,7 +10,7 @@ RESTART_NOTE="Keep the keyboard ON the bottom screen while it starts: that is th
 TESTS=(
 	"You powered on with the keyboard docked. LIFT it off now: does the bottom screen turn on within a few seconds?"
 	"Put the keyboard back on the bottom screen: does the bottom screen turn off?"
-	"Lift it again. On the TOP screen tap a button, scroll a page with a finger and drag a window: does it all happen right under your finger?"
+	"Lift it again. On the TOP screen tap a button, scroll a page with a finger and drag a window (not in a terminal: herdr/Ghostty ignores touch): does it all happen right under your finger?"
 	"On the BOTTOM screen do the same: does it all happen right under your finger?"
 )
 
