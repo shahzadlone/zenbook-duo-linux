@@ -35,7 +35,7 @@ It is safe to re-run: after a kernel update, or when new stages and improvements
 Once the Duo keyboard is paired, it can keep sending its keys over a stale Bluetooth link after docking. The laptop then gets no keys over USB, while the keyboard's touchpad still works (DUO-013).
 - Install the dock guard **before pairing**: `sudo bash scripts/kbd-dock-guard.sh install`. The setup does this by itself. It drops the keyboard's Bluetooth link whenever it docks.
 - If docked keys are dead anyway: `bluetoothctl block <keyboard MAC>`, then lift and re-dock. Undo with `bluetoothctl unblock`.
-- Every keyboard test can be answered by clicking, and times out, so a spare keyboard is never needed.
+- Keep a mouse available for Cancel and an external keyboard for recovery/passwords. A clickable answer is not proof that keys work.
 
 ## Agent-guided (recommended when an agent is available)
 
@@ -85,6 +85,12 @@ On the UX8407AA, a fresh passkey bond restored detached typing and a subsequent 
 **Diagnostic lessons:** “Paired” with Just Works did not prove stable typing. A generic HID ID did not prevent typing, and secure pairing did not guarantee the ASUS ID. Check the whole Bluetooth trace: three host Disconnect commands followed passkey notifications by about 30 seconds; the first remote reason alone was misleading. Neither swapping HID drivers nor re-enumerating USB alone fixed that failure. See the [trial and its corrections](journey/2026-12-09.md).
 
 **Avoid unrelated false failures:** test touch in a touch-aware app, not the herdr terminal. Test dual-panel brightness while both panels are on, using the KDE slider rather than keys on a Bluetooth-blocked keyboard. Verify both readings and ask whether both visibly dimmed. A planner result of `DONE` closes its stages, not the remaining hardware issues.
+
+## Finish in fewer physical steps
+
+Once a saved bond is stable and automatic handoff is enabled, combine the remaining checks in **one normal lift and dock**. Do not press F11. Wait up to 75 seconds for BlueZ (2–30 seconds observed), then test real typing. While both screens are on, test detached brightness against both backlight readings, volume against the default audio sink, and keyboard illumination against the LED reading **and** visible light. Announce each key before its observation window. No change or no answer means unconfirmed, not broken. Dock normally and verify actual USB typing. Repeat the basic handoff once after the next planned reboot rather than scheduling a separate restart.
+
+When the planner returns `DONE`, consult the machine journal before asking for further tests. Skip already validated features; offer a short speaker sample, a consented microphone level check without saving audio, and an AC lid/resume test after the user saves work. Record battery testing separately. Do not change drivers based on an unanswered question.
 
 ## Pitfalls for agents
 

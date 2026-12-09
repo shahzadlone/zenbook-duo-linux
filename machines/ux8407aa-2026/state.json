@@ -215,13 +215,11 @@
     "Select kernel-appropriate fixes and test incrementally using the fixed lib checkout."
   ],
   "untested_features": [
-    "dock-undock matrix",
-    "touch/pen mapping",
-    "automatic rotation",
-    "other Fn/media keys",
-    "audio and microphones",
-    "Bluetooth keyboard pairing",
-    "suspend/resume/lid wake",
+    "cold power-on dock/undock matrix",
+    "pen mapping",
+    "detached volume keys and visible keyboard illumination",
+    "headset and microphone clarity",
+    "suspend/resume on battery",
     "battery/power profiles",
     "webcam/IR",
     "kernel-update/DKMS recovery"

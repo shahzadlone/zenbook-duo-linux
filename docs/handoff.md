@@ -1,5 +1,7 @@
 # Current handoff: UX8407AA on CachyOS
 
+Latest on 7.3.8: automatic USB/Bluetooth handoff passed after reboot without re-pairing. Detached brightness controls both panels. Next isolate detached volume and visible keyboard light; do not reinstall or repeat pairing. See the [journal](journey/2026-12-09.md).
+
 **Latest keyboard and speaker trials:** [2026-12-09 correction and remaining acceptance tests](journey/2026-12-09.md). The recurring keyboard drops include host-requested authentication failures; guard v3 remains enabled.
 
 2026-12-09, UX8407AA / 7.3.8-1-cachyos: display stage passed after reboot; docked brightness keys visibly dimmed the top panel, and one KDE brightness change moved both undocked backlights 504 → 252 → 504, visibly together. User reported no ghost pointer, freeze or black screen during this session. This does not resolve DUO-001 or measure panel bit depth. Setup planner returned `DONE`; detached Bluetooth typing remains disabled (DUO-013).
