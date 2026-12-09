@@ -64,12 +64,19 @@ How `apply` works:
 | `touchpad` | touchpad-palm, touchpad-motion, power-kbd-lid-wake | Palm rejection, disable-while-typing, no lost Bluetooth touchpad motion; the docked keyboard cannot wake the laptop in a bag | next login (rides along with the shared restart) | libinput quirks, plugin and hwdb; sleep hook |
 | `power` | power-dtt, power-profile-sync, power-runtime-pm, power-tpm-rng, wifi-powersave-ac, system-health | Windows-like PL1/PL2 limits, a real power-saver profile, lower idle drain, low Wi-Fi latency on AC, warnings after kernel updates | none | Changes power-profiles-daemon (blocks `platform_profile`) and enables thermald |
 
-Deferred, not in any stage:
-- `touchpad-accel` installs a **setuid** library preloaded into `kwin_wayland`. It is a feel preference and needs a separate security review.
-- `wifi-roam-deauth` is a patched mac80211 DKMS, only useful for WPA3 mesh roaming.
-- `desktop-power-widget` is an optional panel widget.
+## Optional extras and symptom-specific fallbacks
 
-Not applicable on 7.3: `audio-*` (7.2-only backports; audio already works on 7.3).
+The default plan selects 18 of the 23 modules in the [reviewed Burakgon snapshot](research/burakgon-modules.md). The five below are intentionally outside all stages. If no trigger applies, stop at `DONE`; there is nothing missing to install.
+
+| Module | Consider only when… |
+| --- | --- |
+| `desktop-power-widget` | **Preference:** the user wants a KDE panel widget for power telemetry. It is not needed for power profiles to work. |
+| `touchpad-accel` | **Preference:** tracking works but the user wants a different acceleration curve. Try KDE pointer settings first; the module preloads a **setuid** library into `kwin_wayland` and needs a separate security review. |
+| `wifi-roam-deauth` | **Fallback:** logs show reproducible disconnects while roaming between WPA3 mesh access points. It replaces mac80211 via DKMS; do not use for generic slow Wi-Fi. |
+| `audio-cs35l56-ot25` | **Older-kernel fallback:** on an affected 7.2.11 build, only Dummy Output appears and the kernel reports `CODEC DAI cs35l56-ot25 not registered`. Verify the missing backport first. |
+| `audio-ghost-rt722` | **Older-kernel fallback:** SoundWire enumerates the phantom Realtek codec on an affected 7.2.y kernel lacking the UX8407AA DMI quirk. The quirk is in 7.3; do not use either audio backport for microphone noise or a USB headset issue. |
+
+For a matching case, verify the exact kernel and upstream revision, record a baseline and rollback, then trial only the matching module and retest the original symptom. These are not automatic actions on a new machine.
 
 ## Stage details and manual checks
 
