@@ -51,6 +51,18 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
 - runs automatic checks, then yes/no hands-on tests, with undo on a failure;
 - pairs the keyboard and offers the saved power settings.
 
+**Agent-guided mode (preferred when the user is in chat):** the agent drives and the user only types a password or answers questions. Loop:
+1. `bash scripts/duo-setup.sh --next`
+2. Act on the result:
+   - `TEST S`: ask the `ASK` lines in chat, then `--mark S yes|failed "what happened"`.
+   - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (opens a herdr pane below the agent, or a Konsole window; the password goes straight to sudo), then tell the user about the restart.
+   - `PAIR`: run the pairing script in the background and guide the user.
+   - `POWER-SETTINGS`: `python3 scripts/power-config.py show/apply`, then `--mark power-settings`.
+   - `RESTART`: ask the user to restart. pi comes back in herdr by itself.
+3. Repeat until `DONE`.
+
+Any other root diagnostic goes through `agent-sudo.sh` as well. Give the bash tool a long timeout, because the user may need time.
+
 Features and future patches are data: add or edit a stage file ([stages/README.md](stages/README.md)); a re-run offers new and updated stages.
 
 The agent's part:

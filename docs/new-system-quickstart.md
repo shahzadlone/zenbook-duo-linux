@@ -30,6 +30,13 @@ It does everything below, plus all remaining stages, in one terminal:
 
 It is safe to re-run: after a kernel update, or when new stages and improvements arrive in `stages/`. `--status` shows progress. The log is `.local/setup/setup.log`. The order and the stage file format are described in [the stage guide](ux8407aa-stages.md#the-guided-setup-normal-path). The step-by-step playbook below is what it automates, and is the fallback for an agent debugging a single step.
 
+## Agent-guided (recommended when an agent is available)
+
+The user just talks to the agent. The agent follows `bash scripts/duo-setup.sh --next`, which uses the same plan as the interactive setup.
+- Steps that need root open in a pane below the agent's (herdr) or in a Konsole window, through `scripts/agent-sudo.sh`. The user types the password there; the agent never sees it, and reads the result when the step finishes.
+- The agent asks the hands-on tests in chat and records them with `--mark`.
+- Restarts are the user's; pi resumes in herdr afterwards.
+
 ## Agent playbook
 
 The agent normally has no sudo. Everything except step 2 runs from agent tool calls.

@@ -4,6 +4,11 @@
 #   bash scripts/duo-setup.sh            start or continue
 #   bash scripts/duo-setup.sh --status   where it stands (read-only)
 #   bash scripts/duo-setup.sh --retry S  try a failed or undone stage again
+# Agent-guided mode (the agent drives, sudo steps open in a pane via agent-sudo.sh):
+#   --next                    print the next step (same planner as the interactive run)
+#   --mark S yes|failed [MSG] record the user's hands-on result for stage S
+#   --mark power-settings     record that the saved power settings were handled
+#   --install S...            install stages (sudo; meant for agent-sudo.sh)
 #
 # The features ("stages") come from stages/*.stage; see stages/README.md. The plan
 # keeps restarts to a minimum: everything that works without a restart is installed
@@ -312,6 +317,80 @@ restart() { # restart KIND STAGE...: the stages' RESTART_NOTE lines are shown
 	sleep infinity
 }
 
+# ---- agent-guided mode ---------------------------------------------------------------
+# One machine-readable step, decided like the interactive run:
+#   TEST S / BROKEN S / PAIR / POWER-SETTINGS / INSTALL S... THEN none|<restart kind>
+#   RESTART kind S... / DONE
+next_step() {
+	local s now=() restart_set=() pend=() batch=() kinds=() d
+	for s in "${stages[@]}"; do
+		classify "$s"
+		case $CLASS in
+		ready) echo "TEST $s"; echo "WHAT ${what[$s]}"; while IFS= read -r d; do [[ -n $d ]] && echo "ASK $d"; done <<<"${tests[$s]}"; return ;;
+		broken) echo "BROKEN $s"; stage_check "$s" 2>&1 | grep -E 'WARN|FAIL'; return ;;
+		esac
+	done
+	if [[ $(get tested_input) == yes ]] && ! bluetoothctl devices Paired 2>/dev/null | grep -q 'Zenbook Duo Keyboard'; then echo "PAIR"; return; fi
+	if [[ $(get tested_power) == yes && $(get power_profile_done) != yes ]] && ! python3 "$here/power-config.py" check "$power_profile" >/dev/null 2>&1; then
+		echo "POWER-SETTINGS $power_profile"; return
+	fi
+	for s in "${stages[@]}"; do
+		classify "$s"
+		case $CLASS in
+		apply | update) case ${activate[$s]} in none | live | relogin) now+=("$s") ;; *) restart_set+=("$s") ;; esac ;;
+		pending) pend+=("$s") ;;
+		esac
+	done
+	if ((${#now[@]})); then echo "INSTALL ${now[*]} THEN none"; for s in "${now[@]}"; do echo "WHAT $s: ${what[$s]}"; done; return; fi
+	for s in "${restart_set[@]}"; do [[ ${alone[$s]} == yes ]] || batch+=("$s"); done
+	((${#batch[@]})) || { ((${#restart_set[@]})) && batch=("${restart_set[0]}"); }
+	if ((${#batch[@]})); then
+		for s in "${batch[@]}" "${pend[@]}"; do kinds+=("$(pending_kind "$s")"); done
+		echo "INSTALL ${batch[*]} THEN $(max_kind "${kinds[@]}")"
+		for s in "${batch[@]}"; do echo "WHAT $s: ${what[$s]}"; done
+		for s in "${batch[@]}" "${pend[@]}"; do [[ -n ${restart_note[$s]} ]] && echo "NOTE ${restart_note[$s]}"; done
+		return
+	fi
+	if ((${#pend[@]})); then
+		for s in "${pend[@]}"; do kinds+=("$(pending_kind "$s")"); done
+		echo "RESTART $(max_kind "${kinds[@]}") ${pend[*]}"
+		for s in "${pend[@]}"; do [[ -n ${restart_note[$s]} ]] && echo "NOTE ${restart_note[$s]}"; done
+		return
+	fi
+	echo "DONE"
+	for s in "${stages[@]}"; do [[ $(get "tested_$s") == failed ]] && echo "FAILED $s: $(get "report_$s")"; done
+	return 0
+}
+mark() { # mark S yes|failed [MSG]
+	local s=$1 r=${2:-}
+	if [[ $s == power-settings ]]; then put power_profile_done yes; echo "recorded: power settings handled"; return; fi
+	valid_stage "$s"
+	case $r in
+	yes) put "tested_$s" yes; put "fp_$s" "$(stage_fingerprint "$s")"; put "live_failed_$s" ""; put "report_$s" "" ;;
+	failed) put "tested_$s" failed; put "report_$s" "${3:-no details}" ;;
+	*) die "usage: --mark STAGE yes|failed [MESSAGE]" ;;
+	esac
+	logline "agent: marked $s $r ${3:-}"
+	echo "recorded: $s $r"
+}
+install_cli() { # install S...: as the user, with sudo (run through agent-sudo.sh)
+	local s
+	for s in "$@"; do valid_stage "$s"; done
+	sudo -v || exit 1
+	( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) & keepalive=$!
+	for s in "$@"; do
+		echo; echo "━━ Installing ${title[$s]} ($s)"
+		if ! cmd_apply "$s"; then sudo_stop; echo "FAILED: $s"; exit 1; fi
+		put "fp_$s" "$(stage_fingerprint "$s")"; put "undone_$s" ""; put "tested_$s" ""
+		if [[ ${activate[$s]} == live ]]; then
+			classify "$s"; [[ $CLASS == pending || $CLASS == broken ]] && { put "live_failed_$s" yes; echo "note: $s did not come up live; it comes up with the next restart"; }
+		fi
+	done
+	sudo_stop
+	logline "agent: installed $*"
+	echo; echo "INSTALLED: $*"
+}
+
 status() {
 	banner
 	overview
@@ -324,6 +403,12 @@ main() {
 	((EUID != 0)) || die "run as your user (not with sudo); it asks for the password when needed"
 	[[ $(board) == UX8407AA ]] || die "this setup is for the UX8407AA; board is '$(board)' (see docs/new-system-quickstart.md)"
 	[[ ${1:-} == --status ]] && { status; exit 0; }
+	[[ ${1:-} == --next ]] && { next_step; exit 0; }
+	[[ ${1:-} == --mark ]] && { mark "${@:2}"; exit 0; }
+	if [[ ${1:-} == --install ]]; then
+		exec 9>"$sdir/lock"; flock -n 9 || die "the interactive setup is running; close it first"
+		install_cli "${@:2}"; exit 0
+	fi
 	if [[ ${1:-} == --retry ]]; then
 		valid_stage "${2:-}"
 		put "tested_$2" ""; put "undone_$2" ""; put "live_failed_$2" ""
