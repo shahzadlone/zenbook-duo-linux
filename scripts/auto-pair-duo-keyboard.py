@@ -132,7 +132,7 @@ if ok and "Paired: yes" in btctl("info", mac):
 	# BlueZ names the HID device after the keyboard's PnP ID. If that read fails,
 	# the device is 0005:0000:0000 and hid-asus (backlight, Fn keys) cannot bind.
 	ids = []
-	for _ in range(30):
+	for _ in range(10):
 		ids = hid_ids()
 		if any(":0B05:1CD8." in i for i in ids):
 			break

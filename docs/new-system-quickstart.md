@@ -36,7 +36,7 @@ The agent normally has no sudo. Everything except step 2 runs from agent tool ca
      `mkdir -p .local/pairing && (setsid nohup bash scripts/pair-duo-keyboard.sh > .local/pairing/run.out 2>&1 &)`
    - Then tell the user:
      > Take the keyboard off and press F11 once. You don't need to type anything.
-   - Poll `.local/pairing/run.out` with short calls (≤ 90 s each); do not block for minutes. The script scans for up to 5 minutes and retries by itself. It ends with `Keyboard paired ...`.
+   - Watch with `bash scripts/watch-pairing.sh`. It returns as soon as a new line appears or the run finishes (at most 45 s). Exit 1 means still running, so call it again. Relay each new line to the user immediately. Do not wait for the process to exit, and do not use long sleep loops: the user is holding a detached keyboard. Pairing normally completes within seconds of pressing F11. The script scans for up to 5 minutes and retries by itself, and finishes with `Keyboard paired ...`.
    - If a 6-digit code ever appears, it is also shown in a desktop popup. The user types it on the **detached** keyboard and presses Enter; nothing appears on screen while they type, which is normal. Tell them that explicitly, because users assume a detached, unpaired keyboard "can't type".
 5. **Confirm by hand** with the user:
    - The top screen, bottom screen and pen respond, and touches land under the finger.
