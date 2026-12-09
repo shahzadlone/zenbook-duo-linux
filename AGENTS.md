@@ -52,6 +52,8 @@ For a UX8407AA with dead or crashing touch, or a keyboard that does not work det
 4. Pair. The agent starts the pairing script in the background. The user only detaches the keyboard and presses F11, and no code is needed.
 5. Record the results.
 
+After that, bring the remaining features up stage by stage with `scripts/duo-stage.sh` (see [docs/ux8407aa-stages.md](docs/ux8407aa-stages.md)): dock/undock bottom screen, rotation, brightness, touchpad, power. `bash scripts/duo-stage.sh verify` always ends with the single next step.
+
 The raydium Oops is a wrong-driver bug that recurs; do not treat it as a glitch. The agent normally has no sudo, so package root steps as scripts, and have scripts write logs under `.local/` because the user may not be able to paste output into chat.
 
 ## Upstream implementation cautions

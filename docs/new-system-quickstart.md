@@ -18,9 +18,9 @@ Other models need a new machine profile first; see [Adapting to another ASUS lap
 
 The agent normally has no sudo. Everything except step 2 runs from agent tool calls.
 
-1. **Check** (agent, read-only): run `bash scripts/verify-ux8407aa-input-fixes.sh`. It confirms the board and ends with one `NEXT:` line saying what to do. On a fresh system it reports `RAYD0001 driver is 'raydium_ts'`.
+1. **Check** (agent, read-only): run `bash scripts/duo-stage.sh verify` (or `verify-ux8407aa-input-fixes.sh` for the input stage alone). It confirms the board and ends with one `NEXT:` line saying what to do. On a fresh system it reports `RAYD0001 driver is 'raydium_ts'`.
 2. **Install** (user, one sudo password). Tell the user:
-   > Please run `bash scripts/apply-ux8407aa-input-fixes.sh` in a terminal and enter your password. When it says "reboot required", reboot.
+   > Please run `bash scripts/duo-stage.sh apply input` in a terminal and enter your password. When it says "reboot required", reboot.
 
    What the script does:
    - checks the DMI board and the kernel headers
@@ -42,7 +42,8 @@ The agent normally has no sudo. Everything except step 2 runs from agent tool ca
    - The top screen, bottom screen and pen respond, and touches land under the finger.
    - The keyboard types while detached and again after re-docking.
    - The backlight key works.
-6. **Record**: add a trial in `docs/trials/`, and update `machines/<id>/state.json` (module ledger), `docs/open-issues.md` and `docs/handoff.md`.
+6. **Continue with the remaining stages** (dock/undock bottom screen, rotation, brightness, touchpad, power) in [the stage guide](ux8407aa-stages.md). Use the same pattern: the user applies once and reboots, and the agent verifies.
+7. **Record**: add a trial in `docs/trials/`, and update `machines/<id>/state.json` (module ledger), `docs/open-issues.md` and `docs/handoff.md`.
 
 To undo, run `bash scripts/undo-ux8407aa-input-fixes.sh` (it unpairs, reverts both modules with sudo, then asks for a reboot). Use `--bluetooth-only` to unpair only. If the desktop is unusable, boot the pre-apply snapper snapshot or the LTS kernel from the boot menu instead.
 

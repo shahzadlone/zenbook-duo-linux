@@ -2,6 +2,12 @@
 
 Recorded 2026-11-03; updated 2026-11-22 (local agent session on the laptop). Read this before any installer, package or bootloader mutation.
 
+## 2026-12-09 (later): staged rollout of all features
+
+- The user wants every Windows feature working. Stages and status: `bash scripts/duo-stage.sh list` / `verify`; guide in [ux8407aa-stages.md](ux8407aa-stages.md).
+- `input` is validated. Next is `dock` (bottom screen on when the keyboard is lifted, off when docked). Its TCSS patch source check passed on 7.3.8-1. The user runs `bash scripts/duo-stage.sh apply dock` from the KDE session, reboots, and the agent verifies and asks for the lift/dock test.
+- DUO-013: test after that reboot whether the Bluetooth HID device comes back as `0005:0B05:1CD8`.
+
 ## 2026-12-09 update: input fixes validated; clean retry requested
 
 - Touch (DUO-010) and detached keyboard (DUO-011) are validated on 7.3.8-1-cachyos. One issue remains open: DUO-013, the Bluetooth PnP ID 0000:0000.

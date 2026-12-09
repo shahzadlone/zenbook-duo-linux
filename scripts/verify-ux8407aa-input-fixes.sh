@@ -35,21 +35,29 @@ fi
 
 mod=$(modinfo -n hid_asus 2>/dev/null)
 [[ $mod == */updates/dkms/* ]] && ok "hid_asus from DKMS ($mod)" || bad "hid_asus path '$mod' (want updates/dkms)"
+warn() { printf 'WARN  %s\n' "$*"; }
+docked=0; lsusb -d 0b05:1cd7 >/dev/null 2>&1 && docked=1
 kbd=0
 for d in /sys/bus/hid/devices/0003:0B05:1CD7.* /sys/bus/hid/devices/0005:0B05:1CD8.*; do
     [[ -e $d ]] || continue
     [[ $(basename "$(readlink "$d/driver" 2>/dev/null)") == asus ]] && kbd=$((kbd + 1))
 done
-((kbd > 0)) && ok "keyboard control interface bound to asus driver ($kbd)" \
-    || bad "no Duo keyboard interface bound to asus (dock the keyboard or pair Bluetooth)"
-[[ -e /sys/class/leds/asus::kbd_backlight/brightness ]] && ok "asus::kbd_backlight LED present" \
-    || bad "asus::kbd_backlight LED missing"
-
 zeroid=0
 for d in /sys/bus/hid/devices/0005:0000:0000.*; do
     [[ -e $d/uevent ]] && grep -q 'HID_NAME=ASUS Zenbook Duo Keyboard' "$d/uevent" && zeroid=1
 done
-((zeroid)) && bad "Bluetooth keyboard has vendor/product 0000:0000 (PnP ID not read): hid-asus cannot bind, re-pair with --secure"
+if ((kbd > 0)); then
+    ok "keyboard ($( ((docked)) && echo docked/USB || echo Bluetooth)) bound to asus driver ($kbd interfaces)"
+elif ((docked)); then
+    bad "keyboard docked but no USB interface bound to asus"
+elif ((zeroid)); then
+    warn "detached keyboard types via hid-generic; backlight/Fn keys unavailable over Bluetooth (known issue DUO-013: PnP ID read as 0000:0000)"
+else
+    warn "keyboard neither docked nor connected over Bluetooth: cannot check the asus driver binding"
+fi
+[[ -e /sys/class/leds/asus::kbd_backlight/brightness ]] && ok "asus::kbd_backlight LED present" \
+    || bad "asus::kbd_backlight LED missing"
+
 if bluetoothctl devices Paired 2>/dev/null | grep -qi 'zenbook\|asus.*keyboard'; then
     ok "Duo keyboard paired over Bluetooth"
 else
