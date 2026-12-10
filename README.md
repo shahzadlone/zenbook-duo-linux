@@ -1,6 +1,6 @@
 # ASUS Zenbook Duo · Linux
 
-**Lift the keyboard: two screens. Dock it: one. Plug it in by cable: keep both.** To set up your Duo, paste this into **any AI agent’s chat**. You don’t need to clone anything first.
+**For the easiest way to fix Linux issues on your Zenbook Duo, use the AI-assisted setup.** Paste the prompt below into any AI agent’s chat and follow its directions. It will help you identify what isn’t working, choose fixes for your model, and check the results. No need to clone the repository first.
 
 ```text
 Help me set up Linux on my Zenbook Duo using https://github.com/shahzadlone/zenbook-duo-linux.
@@ -46,7 +46,7 @@ choices. Check actual behavior with me and resume from recorded state after a re
 
 | Symptom | What to check after setup |
 | --- | --- |
-| Lower screen switches off with the keyboard on a USB cable | [Only the pogo pins count as docked](docs/pogo-dock.md). Lift or use a side-port cable: both screens stay on. |
+| Lower screen switches off with the keyboard on a USB cable | [Only the pogo pins count as docked](docs/pogo-dock.md). Lift the keyboard: both screens on. Dock it: lower screen off. Plug it into a side port while lifted: both stay on. |
 | Touch lands on the wrong screen or rotation is upside down | [Touch and rotation](docs/ux8407aa-stages.md): tap each panel, turn the laptop sideways, then back. |
 | Brightness changes on only one OLED, or the pointer jumps at the hinge | [Display controls](docs/ux8407aa-stages.md#display) dim both panels; the [saved KDE layout](machines/ux8407aa-2026/saved-desktop.md) aligns their logical edges. |
 | Keyboard stops typing after lifting or docking | [Secure pairing and handoff](docs/new-system-quickstart.md#secure-keyboard-pairing-and-recovery): type on Bluetooth, dock, and type on USB without pairing again. |
