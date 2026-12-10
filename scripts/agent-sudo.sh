@@ -23,7 +23,7 @@ elif gui && [[ -n ${DISPLAY:-} ]] && has xterm; then backend=xterm; where='a sep
 else manual "$@"; exit 3; fi
 keyboard=${AGENT_SUDO_KEYBOARD:-}
 if [[ -z $keyboard ]]; then
-	if grep -qsx 1cd7 /sys/bus/usb/devices/*/idProduct; then keyboard='the docked Zenbook keyboard or your external keyboard'
+	if bash "$root/config/ux8407aa-pogo" present; then keyboard='the docked Zenbook keyboard or your external keyboard'
 	else keyboard='your external keyboard (reconnect it first if needed)'; fi
 fi
 if [[ $backend != manual && ${AGENT_SUDO_NOASK:-0} != 1 ]]; then

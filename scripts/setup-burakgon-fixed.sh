@@ -36,4 +36,11 @@ else
     git -C "$dest" apply "$patch"
     echo "Applied current SRC-001 fix to $dest"
 fi
+pogo=$repo_root/evidence/research/ux8407aa-pogo.patch
+if ! git -C "$dest" apply --reverse --check "$pogo" 2>/dev/null; then
+    git -C "$dest" apply --check "$pogo" && git -C "$dest" apply "$pogo" || { echo 'Dock patch conflict; leaving local changes intact' >&2; exit 1; }
+fi
+helper=$dest/modules/desktop-kde-duo/files/ux8407aa-pogo
+if [[ -e $helper ]] && ! cmp -s "$helper" "$repo_root/config/ux8407aa-pogo"; then echo "Conflicting helper: $helper" >&2; exit 1; fi
+install -m755 "$repo_root/config/ux8407aa-pogo" "$helper"
 bash "$repo_root/scripts/test-burakgon-rollback-fix.sh" "$dest" | tail -1

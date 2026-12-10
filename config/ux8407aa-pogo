@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# UX8407AA: match the direct pogo port on the Intel xHCI USB2 root hub.
+# Bus and device numbers are assigned dynamically; hubs/other controllers do not match.
+set -u
+pogo() {
+local controller=$1 root bus port d; shift
+for root in "$controller"/usb*; do
+	[[ -r $root/idProduct && $(<"$root/idProduct") == 0002 ]] || continue
+	bus=$(<"$root/busnum"); port=$bus-6
+	case ${1:-present} in
+	present)
+		d=$root/$port
+		[[ -r $d/idVendor && -r $d/idProduct && $(<"$d/idVendor") == 0b05 && $(<"$d/idProduct") == 1cd7 ]]; return ;;
+	boot)
+		# Input is dmesg or journalctl -o short-monotonic for this boot only.
+		awk -v port="$port" 'index($0,"usb " port ": New USB device found, idVendor=0b05, idProduct=1cd7,") && match($0,/\[[ ]*[0-9]+[.][0-9]+\]/) { t=substr($0,RSTART+1,RLENGTH-2)+0; if (t<20) found=1 } END {exit !found}'; return ;;
+	*) return 2 ;;
+	esac
+done
+return 1
+}
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then pogo /sys/bus/pci/devices/0000:00:14.0 "$@"; fi

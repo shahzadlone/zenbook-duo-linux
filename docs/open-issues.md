@@ -1,5 +1,7 @@
 # Open issues and completed checkpoints
 
+**Side-port keyboard falsely disabled lower OLED — hotplug fix validated on UX8407AA.** [Trial and remaining cold-boot check](journey/2026-12-10.md) · [manual patch and rollback](pogo-dock.md).
+
 **Latest keyboard and speaker trials:** [2026-12-09 correction and remaining acceptance tests](journey/2026-12-09.md). The recurring keyboard drops include host-requested authentication failures; guard v3 remains enabled.
 
 Display checkpoint: see [post-reboot observations](journey/2026-12-09.md).

@@ -1,5 +1,7 @@
 # Current handoff: UX8407AA on CachyOS
 
+**Latest display fix:** [2026-12-10 pogo-only dock detection](journey/2026-12-10.md). Side-port USB, physical dock and lift display transitions checked on the running machine.
+
 Latest on 7.3.8: automatic USB/Bluetooth handoff passed after reboot without re-pairing. Detached brightness controls both panels. Detached volume, mute and visible keyboard light subsequently passed too; do not reinstall or repeat pairing. See the [journal](journey/2026-12-09.md).
 
 **Latest keyboard and speaker trials:** [2026-12-09 correction and remaining acceptance tests](journey/2026-12-09.md). The recurring keyboard drops include host-requested authentication failures; guard v3 remains enabled.

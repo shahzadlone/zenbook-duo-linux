@@ -361,7 +361,9 @@ restart() { # restart KIND STAGE...: the stages' RESTART_NOTE lines are shown
 # One machine-readable step, decided like the interactive run:
 #   TEST S / BROKEN S / PAIR / POWER-SETTINGS / INSTALL S... THEN none|<restart kind>
 #   RESTART kind S... / DONE
+needs_pogo_update() { is_applied desktop-kde-duo && { [[ ! -x /usr/lib/zenbook-duo/ux8407aa-pogo ]] || ! grep -q ux8407aa-pogo /usr/lib/zenbook-duo/boot-dock; }; }
 next_step() {
+	if needs_pogo_update; then echo "POGO-UPDATE (desktop service only: bash scripts/update-pogo-dock.sh)"; return; fi
 	local s now=() restart_set=() pend=() batch=() kinds=() d
 	for s in "${stages[@]}"; do
 		classify "$s"
@@ -414,8 +416,9 @@ mark() { # mark S yes|failed [MSG]
 	valid_stage "$s"
 	case $r in
 	yes) put "tested_$s" yes; put "fp_$s" "$(stage_fingerprint "$s")"; put "live_failed_$s" ""; put "report_$s" "" ;;
+	pending) put "tested_$s" ""; put "report_$s" "${3:-needs hands-on verification}" ;;
 	failed) put "tested_$s" failed; put "report_$s" "${3:-no details}" ;;
-	*) die "usage: --mark STAGE yes|failed [MESSAGE]" ;;
+	*) die "usage: --mark STAGE yes|failed|pending [MESSAGE]" ;;
 	esac
 	logline "agent: marked $s $r ${3:-}"
 	echo "recorded: $s $r"
@@ -476,6 +479,11 @@ main() {
 	[[ ${XDG_SESSION_TYPE:-} == wayland ]] || warn "Run this inside the KDE desktop (Wayland session)."
 	spin "Preparing the reviewed patch set" ${DUO_SETUP_PREP:-bash "$here/setup-burakgon-fixed.sh"} || exit 1
 	echo; overview
+	if needs_pogo_update; then
+		ask "Update the dock detector so a side USB cable leaves the lower screen on? This asks for sudo and restarts only the display service." y || return 0
+		bash "$here/update-pogo-dock.sh" || return 1
+		put tested_dock ""
+	fi
 
 	local s round=0
 	while true; do

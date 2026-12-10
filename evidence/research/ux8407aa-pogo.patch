@@ -1,0 +1,73 @@
+diff --git a/modules/desktop-kde-duo/apply.sh b/modules/desktop-kde-duo/apply.sh
+index 32e3ab6..c9b4c55 100644
+--- a/modules/desktop-kde-duo/apply.sh
++++ b/modules/desktop-kde-duo/apply.sh
+@@ -20,6 +20,7 @@ duo_install_file "$MOD_DIR/files/kwin-output-prefs" /usr/lib/zenbook-duo/kwin-ou
+ duo_install_file "$MOD_DIR/files/zenbook-duo-rotate.service" /etc/systemd/user/zenbook-duo-rotate.service
+ duo_install_file "$MOD_DIR/files/zenbook-duo-kwin-output-prefs.service" /etc/systemd/user/zenbook-duo-kwin-output-prefs.service
+ duo_install_file "$MOD_DIR/files/50-zenbook-duo-login-sensors.rules" /etc/polkit-1/rules.d/50-zenbook-duo-login-sensors.rules
++duo_install_file "$MOD_DIR/files/ux8407aa-pogo" /usr/lib/zenbook-duo/ux8407aa-pogo 0755
+ duo_install_file "$MOD_DIR/files/boot-dock" /usr/lib/zenbook-duo/boot-dock 0755
+ duo_install_file "$MOD_DIR/files/zenbook-duo-boot-dock.service" /etc/systemd/system/zenbook-duo-boot-dock.service
+ duo_enable_unit zenbook-duo-boot-dock.service --now
+diff --git a/modules/desktop-kde-duo/files/boot-dock b/modules/desktop-kde-duo/files/boot-dock
+index f94c9c9..433944c 100755
+--- a/modules/desktop-kde-duo/files/boot-dock
++++ b/modules/desktop-kde-duo/files/boot-dock
+@@ -1,7 +1,4 @@
+ #!/bin/sh
+-# zenbook-duo-linux (desktop-kde-duo): record whether the keyboard was docked at
+-# power-on, for duo-rotate (it also runs on the login screen, which cannot read the
+-# kernel log). Docked = its first USB enumeration within 20 s of boot.
+-t="$(dmesg 2>/dev/null | sed -n 's/^\[ *\([0-9.]*\)\].*idProduct=1cd7.*/\1/p' | head -n1)"
++# Only an enumeration on the physical pogo port counts as a docked boot.
+ mkdir -p /run/zenbook-duo
+-if [ -n "$t" ] && awk -v t="$t" 'BEGIN { exit !(t < 20) }'; then echo 1; else echo 0; fi >/run/zenbook-duo/docked-at-boot
++if dmesg | /usr/lib/zenbook-duo/ux8407aa-pogo boot; then echo 1; else echo 0; fi >/run/zenbook-duo/pogo-at-boot
+diff --git a/modules/desktop-kde-duo/src/duo-rotate.cpp b/modules/desktop-kde-duo/src/duo-rotate.cpp
+index 341cd7a..14d3a19 100644
+--- a/modules/desktop-kde-duo/src/duo-rotate.cpp
++++ b/modules/desktop-kde-duo/src/duo-rotate.cpp
+@@ -91,7 +91,7 @@ static bool xeHandlesDockedBoot()
+ // cannot read the kernel log; the journal is the fallback.
+ static bool dockedAtBoot()
+ {
+-    QFile rec(QStringLiteral("/run/zenbook-duo/docked-at-boot"));
++    QFile rec(QStringLiteral("/run/zenbook-duo/pogo-at-boot"));
+     if (rec.open(QIODevice::ReadOnly))
+         return rec.readAll().trimmed() == "1";
+     QProcess p;
+@@ -99,12 +99,11 @@ static bool dockedAtBoot()
+                                            QStringLiteral("--no-pager"), QStringLiteral("-g"), QStringLiteral("idProduct=1cd7")});
+     if (!p.waitForFinished(5000))
+         return false;
+-    // "[    1.303215] host kernel: usb 3-6: New USB device found, ..., idProduct=1cd7, ..."
+-    const QByteArray first = p.readAllStandardOutput().split('\n').value(0);
+-    const int open = first.indexOf('['), close = first.indexOf(']');
+-    bool ok = false;
+-    const double t = open >= 0 && close > open ? first.mid(open + 1, close - open - 1).trimmed().toDouble(&ok) : 0;
+-    return ok && t < DOCKED_BOOT_S;
++    QProcess check;
++    check.start(QStringLiteral("/usr/lib/zenbook-duo/ux8407aa-pogo"), {QStringLiteral("boot")});
++    check.write(p.readAllStandardOutput());
++    check.closeWriteChannel();
++    return check.waitForFinished(2000) && check.exitStatus() == QProcess::NormalExit && check.exitCode() == 0;
+ }
+
+ static int readSys(const QString &path)
+@@ -115,14 +114,7 @@ static int readSys(const QString &path)
+
+ static bool keyboardDocked()
+ {
+-    const QDir usb(QStringLiteral("/sys/bus/usb/devices"));
+-    for (const QString &d : usb.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+-        QFile v(usb.filePath(d + QStringLiteral("/idVendor"))), p(usb.filePath(d + QStringLiteral("/idProduct")));
+-        if (v.open(QIODevice::ReadOnly) && p.open(QIODevice::ReadOnly)
+-            && v.readAll().trimmed() == "0b05" && p.readAll().trimmed() == "1cd7")
+-            return true;
+-    }
+-    return false;
++    return QProcess::execute(QStringLiteral("/usr/lib/zenbook-duo/ux8407aa-pogo"), {QStringLiteral("present")}) == 0;
+ }
+
+ // Sensor orientation (top-panel frame) -> KScreen rotation of the top output.

@@ -1,5 +1,6 @@
 {
-  "updated_date": "2026-12-09",
+  "updated_date": "2026-12-10",
+  "pogo_detection": {"module":"desktop-kde-duo","status":"applied; external USB port 1 -> both enabled, pogo port 6 -> lower disabled, lift -> both enabled","cold_boot_with_cable":"pending","trial":"docs/journey/2026-12-10.md"},
   "timezone": "America/Toronto",
   "machine_id": "ux8407aa-2026",
   "model": "ASUS Zenbook Duo UX8407AA",

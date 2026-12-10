@@ -73,6 +73,8 @@ The agent normally has no sudo. Everything except step 2 runs from agent tool ca
 
 To undo, run `bash scripts/undo-ux8407aa-input-fixes.sh` (it unpairs, reverts both modules with sudo, then asks for a reboot). Use `--bluetooth-only` to unpair only. If the desktop is unusable, boot the pre-apply snapper snapshot or the LTS kernel from the boot menu instead.
 
+If a detached USB-cabled keyboard turns off the lower display, use the [pogo-only desktop update](pogo-dock.md). Wired typing does not imply physical docking.
+
 ## Secure keyboard pairing and recovery
 
 On the UX8407AA, a fresh passkey bond restored detached typing and a subsequent reconnect without another code. No driver change or reboot was needed. Do not erase a working pairing as routine setup.

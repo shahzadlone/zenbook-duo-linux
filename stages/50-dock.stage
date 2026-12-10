@@ -9,7 +9,7 @@ ACTIVATE=poweroff
 RESTART_NOTE="Keep the keyboard ON the bottom screen while it starts: that is the case this fixes."
 TESTS=(
 	"You powered on with the keyboard docked. LIFT it off now: does the bottom screen turn on within a few seconds?"
-	"Put the keyboard back on the bottom screen: does the bottom screen turn off?"
+	"Put the keyboard back on the pogo pins: does the bottom screen turn off? If you have a USB data cable, lift the keyboard and plug it into a side port: check typing and that both screens stay on."
 	"Lift it again. On the TOP screen tap a button, scroll a page with a finger and drag a window (not in a terminal: herdr/Ghostty ignores touch): does it all happen right under your finger?"
 	"On the BOTTOM screen do the same: does it all happen right under your finger?"
 )
@@ -31,7 +31,7 @@ checks() {
 	if [[ $klog =~ (PHY\ B\ failed|DDI\ BUF\ B|Port\ B\ PLL\ not\ locked) ]]; then
 		echo "FAIL  eDP-2 PHY B errors in this boot's kernel log"; f=$((f + 1))
 	else echo "PASS  no eDP-2 PHY B errors this boot"; fi
-	lsusb -d 0b05:1cd7 >/dev/null 2>&1 && docked=1
+	bash "$repo_root/config/ux8407aa-pogo" present && docked=1
 	e2=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/Output:/{o=$3} o=="eDP-2" && /enabled|disabled/{print ($0 ~ /disabled/) ? "off" : "on"; exit}')
 	if [[ -n $e2 ]]; then
 		if { ((docked)) && [[ $e2 == off ]]; } || { ((!docked)) && [[ $e2 == on ]]; }; then

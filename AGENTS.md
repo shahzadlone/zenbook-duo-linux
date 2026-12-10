@@ -59,6 +59,7 @@ For a UX8407AA, the whole setup is **one user command**: `bash scripts/duo-setup
    - `VERIFIED S`: the automatic checks passed; follow the next actionable line. `BROKEN S`: inspect the failed check and trial logs before deciding on repair or rollback; never advance it as passed.
    - `TEST S`: automate what can be measured and ask only the remaining `ASK` questions via timed clickable notifications. Use `--mark S yes|failed "what happened"` for a known result. Leave a skipped or unanswered test unconfirmed.
    - `INSTALL S… THEN kind`: `bash scripts/agent-sudo.sh "<why>" bash scripts/duo-setup.sh --install S…` (chooses a visible tmux, Rex or herdr pane, desktop terminal, or manual handoff; the password goes straight to sudo), then tell the user about the restart.
+   - `POGO-UPDATE`: existing UX8407AA desktop module predates port-specific dock detection. Announce the sudo prompt and display-service restart, then use `scripts/agent-sudo.sh` with `bash scripts/update-pogo-dock.sh`. No kernel reinstall. Verify wired typing with both panels on via a side port and lower panel off only on the pins. The Bluetooth guard tracks wired transport, not physical position.
    - `GUARD`: install the keyboard dock guard via agent-sudo (before pairing, DUO-013).
    - `PAIR`: follow the [secure keyboard pairing and recovery checklist](docs/new-system-quickstart.md#secure-keyboard-pairing-and-recovery). Use `--secure`; distinguish a fresh bond, saved-bond reconnect, and automatic handoff. Never remove an existing bond without permission.
    - `POWER-SETTINGS`: `python3 scripts/power-config.py show/apply`, then `--mark power-settings`.
@@ -70,7 +71,7 @@ Offer the [saved ASUS/KDE preferences](machines/ux8407aa-2026/saved-desktop.md) 
 Hands-on test rules:
 - Ask through `bash scripts/duo-ask.sh "question" [s]`: a notification with buttons, answerable without a keyboard, time-limited (prints yes/no/skip/timeout). The keyboard or touch may be what is broken.
 - Every wait for the user is bounded and has a stated fallback.
-- For physical steps (lift, dock, rotate), instruct by `notify-send` and **detect the result yourself** (USB 1cd7 present, kscreen output state, rotation) instead of asking for a chat reply. The user may have no working keyboard.
+- For physical steps (lift, dock, rotate), instruct by `notify-send` and **detect the result yourself** (`bash config/ux8407aa-pogo present` (USB VID/PID alone does not imply docked), kscreen output state, rotation) instead of asking for a chat reply. The user may have no working keyboard.
 - Test automatically whatever a script can test; ask only what needs eyes or hands.
 - After a keyboard moves between Bluetooth and USB, or a touch controller is reset, KDE can keep a key or touch "held". Advise pressing and releasing Ctrl, Alt, Shift and Fn before suspecting a driver.
 
